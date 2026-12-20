@@ -60,6 +60,10 @@ public sealed class LanguageToolClient : IDisposable
             using var resp = await _http.PostAsync(new Uri(BaseUri, "v2/check"), new FormUrlEncodedContent(form), ct)
                 .ConfigureAwait(false);
             body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            // LanguageTool rejects the whole request when motherTongue isn't one of its languages
+            // (e.g. Bengali). Retry without it rather than failing every check.
+            if ((int)resp.StatusCode == 400 && !string.IsNullOrWhiteSpace(motherTongue))
+                return await CheckAsync(text, language, null, picky, preferredEnglish, ct).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
                 throw new LanguageToolException($"LanguageTool answered {(int)resp.StatusCode}: {Trim(body)}");
         }

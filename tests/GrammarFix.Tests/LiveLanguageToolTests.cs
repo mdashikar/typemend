@@ -34,6 +34,15 @@ public class LiveLanguageToolTests
     }
 
     [Fact]
+    public async Task UnsupportedMotherTongueIsIgnored()
+    {
+        if (Url is null) return;
+        using var lt = new LanguageToolClient(Url);
+        var result = await lt.CheckAsync("i has a apple", "auto", motherTongue: "bn", picky: true);
+        Assert.Equal(3, result.Issues.Count);
+    }
+
+    [Fact]
     public async Task UnreachableServerGivesFriendlyError()
     {
         using var lt = new LanguageToolClient("http://127.0.0.1:9");
