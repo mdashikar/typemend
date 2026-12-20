@@ -38,11 +38,18 @@ internal static class TextBridge
 
     /// <summary>Copies the current selection. If nothing is selected and <paramref name="selectAllIfEmpty"/> is set,
     /// selects all text in the focused box first (handy in chat boxes).</summary>
-    public static async Task<Grab?> CopySelectionAsync(bool selectAllIfEmpty)
+    public static async Task<Grab?> CopySelectionAsync(bool selectAllIfEmpty, bool selectAllFirst = false)
     {
         var saved = ClipboardSnapshot.Take();
         try
         {
+            if (selectAllFirst)
+            {
+                SendCtrlChord('A');
+                await Task.Delay(80);
+                var all = await TryCopyAsync();
+                return string.IsNullOrEmpty(all) ? null : new Grab(all, true);
+            }
             var text = await TryCopyAsync();
             if (!string.IsNullOrEmpty(text)) return new Grab(text, false);
             if (!selectAllIfEmpty) return null;

@@ -3,12 +3,13 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GrammarFix</AssemblyName>
     <RootNamespace>GrammarFix</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>GrammarFix</Product>
     <Description>Select text anywhere, press a hotkey, get grammar fixes from a local LanguageTool.</Description>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

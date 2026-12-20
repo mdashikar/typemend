@@ -12,7 +12,15 @@ internal sealed class TrayApp : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly HotkeyWindow _hotkeyWindow = new();
     private readonly LanguageToolHost _host = new();
-    private readonly ToolStripMenuItem _checkItem, _pauseItem, _serverItem;
+    private readonly ToolStripMenuItem _checkItem, _pauseItem, _serverItem, _liveItem;
+    private readonly LiveWatcher _live = new();
+    private readonly BadgeForm _badge = new();
+    private readonly System.Windows.Forms.Timer _liveTimer = new() { Interval = 250 };
+    private FocusSnapshot? _focus;
+    private DateTime _focusChanged;
+    private bool _livePending;
+    private string? _liveCheckedKey, _liveCheckedText;
+    private CancellationTokenSource? _liveCts;
     private LanguageToolClient _lt;
     private Task<bool>? _serverStart;
     private SuggestionForm? _card;
@@ -28,7 +36,9 @@ internal sealed class TrayApp : ApplicationContext
         _checkItem = new ToolStripMenuItem("Check selected text", null, (_, _) => OnHotkey()) { Font = new Font(menu.Font, FontStyle.Bold) };
         _pauseItem = new ToolStripMenuItem("Pause", null, (_, _) => TogglePause());
         _serverItem = new ToolStripMenuItem("LanguageTool: checking…") { Enabled = false };
+        _liveItem = new ToolStripMenuItem("Live checking", null, (_, _) => ToggleLive()) { Checked = _settings.LiveMode };
         menu.Items.Add(_checkItem);
+        menu.Items.Add(_liveItem);
         menu.Items.Add(_pauseItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_serverItem);
@@ -48,6 +58,13 @@ internal sealed class TrayApp : ApplicationContext
         _hotkeyWindow.HotkeyPressed += OnHotkey;
         RegisterHotkey(showErrors: true);
         StartServer();
+
+        _ = _badge.Handle; // create the window on the UI thread now
+        _badge.BadgeClicked += OnBadgeClicked;
+        ApplyLiveSettings();
+        _live.Snapshot += snap => _hotkeyWindow.BeginInvokeSafe(() => OnFocusSnapshot(snap));
+        _liveTimer.Tick += (_, _) => OnLiveTick();
+        _liveTimer.Start();
 
         _tray.ShowBalloonTip(4000, "GrammarFix is running",
             $"Select text in any app and press {_settings.Hotkey}.", ToolTipIcon.Info);
@@ -79,9 +96,95 @@ internal sealed class TrayApp : ApplicationContext
         }, TaskScheduler.Default);
     }
 
+    private void ApplyLiveSettings()
+    {
+        _live.BlockedProcesses = _settings.BlockedAppList();
+        _live.Enabled = _settings.LiveMode && !_paused;
+        _liveItem.Checked = _settings.LiveMode;
+        if (!_live.Enabled) HideBadge();
+    }
+
+    private void ToggleLive()
+    {
+        _settings.LiveMode = !_settings.LiveMode;
+        _settings.Save();
+        ApplyLiveSettings();
+    }
+
+    private void HideBadge()
+    {
+        _liveCts?.Cancel();
+        if (_badge.Visible) _badge.Hide();
+    }
+
+    /// <summary>Called twice a second with the box that has focus (or null).</summary>
+    private void OnFocusSnapshot(FocusSnapshot? snap)
+    {
+        if (!_live.Enabled || _card is { IsDisposed: false } || snap is null || string.IsNullOrWhiteSpace(snap.Text))
+        {
+            _focus = null;
+            _livePending = false;
+            HideBadge();
+            return;
+        }
+
+        bool sameBox = _focus?.ElementKey == snap.ElementKey;
+        if (!sameBox || _focus!.Text != snap.Text)
+        {
+            _focusChanged = DateTime.UtcNow;
+            _livePending = true;
+            if (!sameBox) HideBadge();
+        }
+        _focus = snap;
+        if (_badge.Visible) _badge.PlaceAt(snap.Bounds);
+    }
+
+    private void OnLiveTick()
+    {
+        if (!_livePending || _focus is null || DateTime.UtcNow - _focusChanged < TimeSpan.FromMilliseconds(800)) return;
+        _livePending = false;
+        _ = RunLiveCheck(_focus);
+    }
+
+    private async Task RunLiveCheck(FocusSnapshot snap)
+    {
+        if (snap.ElementKey == _liveCheckedKey && snap.Text == _liveCheckedText) return;
+        _liveCts?.Cancel();
+        var cts = _liveCts = new CancellationTokenSource();
+        try
+        {
+            var result = await _lt.CheckAsync(snap.Text, _settings.Language, _settings.MotherTongue, _settings.Picky,
+                _settings.PreferredEnglish, cts.Token);
+            if (cts.IsCancellationRequested || _focus?.ElementKey != snap.ElementKey || _card is { IsDisposed: false }) return;
+            _liveCheckedKey = snap.ElementKey;
+            _liveCheckedText = snap.Text;
+            _badge.SetState(result.Issues.Count, checking: false);
+            _badge.PlaceAt((_focus ?? snap).Bounds);
+            if (!snap.Bounds.IsEmpty && !_badge.Visible) _badge.Show();
+            Log.Write($"live: app={snap.ProcessName} chars={snap.Text.Length} lang={result.LanguageCode} issues={result.Issues.Count}");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Log.Write("live check failed: " + e.Message);
+            HideBadge();
+        }
+    }
+
+    private async void OnBadgeClicked()
+    {
+        var snap = _focus;
+        if (snap is null || _busy) return;
+        HideBadge();
+        Native.SetForegroundWindow(snap.Window);
+        await Task.Delay(100);
+        await RunCheckFlow(snap.Window, selectAllFirst: true, anchor: _badge.Location);
+    }
+
     private void TogglePause()
     {
         _paused = !_paused;
+        ApplyLiveSettings();
         _pauseItem.Checked = _paused;
         if (_paused) Native.UnregisterHotKey(_hotkeyWindow.Handle, HotkeyId);
         else RegisterHotkey(showErrors: true);
@@ -92,15 +195,27 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_busy || _paused) return;
         if (_card is { IsDisposed: false }) { _card.Close(); return; }
+        var target = Native.GetForegroundWindow();
+        await TextBridge.WaitForModifiersReleasedAsync();
+        await RunCheckFlow(target, selectAllFirst: false, anchor: null);
+    }
+
+    private async Task RunCheckFlow(IntPtr target, bool selectAllFirst, Point? anchor)
+    {
+        if (_busy) return;
         _busy = true;
+        HideBadge();
         try
         {
-            var target = Native.GetForegroundWindow();
-            await TextBridge.WaitForModifiersReleasedAsync();
-            var grab = await TextBridge.CopySelectionAsync(_settings.SelectAllIfNothingSelected);
+            var app = ProcessNameOf(target);
+            var grab = await TextBridge.CopySelectionAsync(_settings.SelectAllIfNothingSelected, selectAllFirst);
+            // Diagnostics: lengths and counts only, never the text itself.
+            Log.Write($"check: app={app} chars={grab?.Text.Length ?? 0} selectAll={grab?.UsedSelectAll}");
             if (grab is null || string.IsNullOrWhiteSpace(grab.Text))
             {
-                _tray.ShowBalloonTip(3000, "Nothing to check", "Select some text first, then press the hotkey.", ToolTipIcon.None);
+                _tray.ShowBalloonTip(3000, "Nothing to check",
+                    $"Couldn't read any text from {(app.Length > 0 ? app : "that app")}. Select some text first, then press {_settings.Hotkey}.",
+                    ToolTipIcon.None);
                 return;
             }
             if (grab.Text.Length > MaxChars)
@@ -109,17 +224,27 @@ internal sealed class TrayApp : ApplicationContext
                 return;
             }
 
-            var anchor = Native.CaretScreenPos(target) ?? Cursor.Position;
-            await ShowCard(target, grab.Text, anchor);
+            var where = anchor ?? Native.CaretScreenPos(target) ?? Cursor.Position;
+            await ShowCard(target, grab.Text, where);
         }
         catch (Exception e)
         {
-            Log.Write("hotkey flow failed: " + e);
+            Log.Write("check flow failed: " + e);
         }
         finally
         {
             _busy = false;
         }
+    }
+
+    private static string ProcessNameOf(IntPtr hwnd)
+    {
+        try
+        {
+            Native.GetWindowThreadProcessId(hwnd, out uint pid);
+            return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName;
+        }
+        catch { return ""; }
     }
 
     private async Task ShowCard(IntPtr target, string text, Point anchor)
@@ -155,13 +280,16 @@ internal sealed class TrayApp : ApplicationContext
             if (_serverStart is { IsCompleted: true, Result: false } && _settings.AutoStartLocalServer && LanguageToolHost.IsInstalled)
                 StartServer();
 
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var result = await _lt.CheckAsync(text, _settings.Language, _settings.MotherTongue, _settings.Picky,
                 _settings.PreferredEnglish, card.Token);
+            Log.Write($"result: lang={result.LanguageCode} issues={result.Issues.Count} ms={sw.ElapsedMilliseconds}");
             if (!card.IsDisposed) card.ShowResult(result);
         }
         catch (OperationCanceledException) { }
         catch (LanguageToolException e)
         {
+            Log.Write("check error: " + e.Message);
             if (card.IsDisposed) return;
             var hint = LanguageToolHost.IsInstalled || !_lt.BaseUri.IsLoopback
                 ? e.Message
@@ -181,6 +309,8 @@ internal sealed class TrayApp : ApplicationContext
                 var oldUrl = _lt.BaseUri;
                 _settings = AppSettings.Load();
                 if (!_paused) RegisterHotkey(showErrors: true);
+                ApplyLiveSettings();
+                _liveCheckedKey = null;
                 var newClient = new LanguageToolClient(_settings.LanguageToolUrl);
                 if (newClient.BaseUri != oldUrl) { _lt.Dispose(); _lt = newClient; StartServer(); }
                 else newClient.Dispose();
@@ -200,6 +330,9 @@ internal sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         Native.UnregisterHotKey(_hotkeyWindow.Handle, HotkeyId);
+        _live.Dispose();
+        _liveTimer.Stop();
+        _badge.Close();
         _tray.Visible = false;
         _tray.Dispose();
         _host.Dispose();

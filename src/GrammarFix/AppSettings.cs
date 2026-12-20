@@ -16,6 +16,15 @@ internal sealed class AppSettings
     public string MotherTongue { get; set; } = "";
     public bool Picky { get; set; }
     public bool SelectAllIfNothingSelected { get; set; } = true;
+    /// <summary>Show a live issue badge on the text box you are typing in.</summary>
+    public bool LiveMode { get; set; } = true;
+    /// <summary>Process names (without .exe) where live checking stays off.</summary>
+    public string BlockedApps { get; set; } =
+        "KeePass, KeePassXC, 1Password, Bitwarden, LastPass, Dashlane, WindowsTerminal, cmd, powershell, pwsh, conhost, mstsc, putty, Code, devenv, idea64, rider64";
+
+    public string[] BlockedAppList() =>
+        BlockedApps.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(a => a.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? a[..^4] : a).ToArray();
     public string ClaudeModel { get; set; } = ClaudeRewriter.DefaultModel;
     /// <summary>Claude API key, encrypted with Windows DPAPI for the current user.</summary>
     public string? ClaudeKeyProtected { get; set; }

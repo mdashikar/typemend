@@ -9,7 +9,10 @@ text with the fixes. Press **Enter** to put the corrected text back, or **Esc** 
 The grammar check runs **on your PC** with [LanguageTool](https://languagetool.org). Nothing is sent
 anywhere unless you click **Rewrite**, which sends just that text to Claude (optional, needs an API key).
 
-This is milestone M2 of the build plan: hotkey mode. Live underlines while you type come later.
+**Live checking (new in 0.2):** while you type, a small round badge sits at the bottom-right corner of the
+box. Red with a number means issues were found; green tick means it looks fine. Click the badge to open
+the same card with the fixes. Turn it off from the tray menu (**Live checking**) or in Settings.
+Underlines directly under the words come later.
 
 ## Install (once)
 
@@ -31,6 +34,7 @@ Windows SmartScreen may warn because the exe is not signed: click **More info â†
 
 | You do | What happens |
 |---|---|
+| Type in a chat box and pause | After about a second the badge shows the issue count; click it for the fixes |
 | Select text, press **Ctrl+Alt+G** | Card shows the text with changes marked (red = removed, green = added) and one line per issue |
 | Nothing selected, press **Ctrl+Alt+G** | It checks the whole text box you are typing in (turn this off in Settings) |
 | Untick an issue, or pick another suggestion | The preview updates |
@@ -50,6 +54,10 @@ key and model, and **Start with Windows**.
   previous clipboard contents back.
 * **Writing it back:** it switches back to that app and sends Ctrl+V, then restores your clipboard again.
   The temporary paste is kept out of Windows clipboard history (Win+V).
+* **Live checking:** about twice a second it asks Windows UI Automation which box has focus. If it is an
+  editable text box (not a password field, not an app on the "never live-check" list), it reads that box's
+  text and checks it about 800 ms after you stop typing. Clicking the badge selects the box's text (Ctrl+A)
+  and copies it the same way as the hotkey, so Replace swaps the whole message.
 * **Checking:** `POST http://127.0.0.1:8081/v2/check` to the local LanguageTool server, which only listens on
   this PC. GrammarFix starts it when it launches and stops it when you quit.
 * **Rewrites (optional):** only when you click Rewrite, only the selected text, to the Claude API
@@ -66,13 +74,18 @@ key and model, and **Start with Windows**.
 * Mixed-language chats (for example English mixed with another language written in Latin letters) confuse
   LanguageTool's auto-detect. Set the language explicitly in Settings, or use **Rewrite â†’ Fix grammar (AI)**.
 
+* "Your first language" only offers languages LanguageTool supports. It has no Bengali, Hindi or Urdu module,
+  and if an unsupported code is set it is now ignored instead of breaking every check (0.1 bug).
+* Live checking needs the app to expose its text box to UI Automation. WhatsApp desktop, Chrome and Edge do.
+  Where it doesn't, the hotkey still works.
+
 ## Build from source
 
 Needs the .NET 8 SDK. On Windows: `dotnet publish src/GrammarFix -c Release -r win-x64` or run `./build.sh` in Git Bash.
 
 ```
 src/GrammarFix.Core   platform-neutral: LanguageTool client, applying fixes, word diff, Claude rewrite
-src/GrammarFix        Windows tray app: hotkey, clipboard bridge, suggestion card, settings
+src/GrammarFix        Windows tray app: hotkey, live badge (UI Automation), clipboard bridge, suggestion card, settings
 tests/                unit tests; set GRAMMARFIX_LT_URL=http://127.0.0.1:8081 to also run live LanguageTool tests
 scripts/              Install-LanguageTool.ps1
 ```

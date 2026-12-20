@@ -12,6 +12,8 @@ internal sealed class SettingsForm : Form
     private readonly ComboBox _english = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120 };
     private readonly ComboBox _mother = new() { Width = 120 };
     private readonly CheckBox _picky = new() { Text = "Picky mode (more style suggestions)", AutoSize = true };
+    private readonly CheckBox _live = new() { Text = "Live checking: show an issue badge on the box I'm typing in", AutoSize = true };
+    private readonly TextBox _blocked = new() { Width = 260, Multiline = true, Height = 48, ScrollBars = ScrollBars.Vertical };
     private readonly CheckBox _selectAll = new() { Text = "If nothing is selected, check the whole text box", AutoSize = true };
     private readonly TextBox _key = new() { Width = 260, UseSystemPasswordChar = true, PlaceholderText = "sk-ant-…  (optional)" };
     private readonly TextBox _model = new() { Width = 220 };
@@ -59,10 +61,14 @@ internal sealed class SettingsForm : Form
         Row("Language", _language);
         _english.Items.AddRange(new object[] { "en-US", "en-GB", "en-AU", "en-CA", "en-NZ", "en-ZA" });
         Row("English variant (auto)", _english);
-        _mother.Items.AddRange(new object[] { "", "bn", "hi", "ur", "ar", "es", "fr", "de", "pt", "ru", "zh", "ja", "tr", "id" });
-        Row("Your first language", _mother);
+        // Only languages LanguageTool knows; it has no Bengali, Hindi or Urdu module.
+        _mother.DropDownStyle = ComboBoxStyle.DropDownList;
+        _mother.Items.AddRange(new object[] { "", "ar", "de", "es", "fa", "fr", "it", "ja-JP", "nl", "pl-PL", "pt", "ru-RU", "uk-UA", "zh-CN" });
+        Row("Your first language (optional)", _mother);
         Full(_picky);
         Full(_selectAll);
+        Full(_live);
+        Row("Never live-check in", _blocked);
 
         Full(Heading("LanguageTool (runs on this PC)"), 12);
         Row("Server URL", _ltUrl);
@@ -95,9 +101,11 @@ internal sealed class SettingsForm : Form
         _language.Text = _s.Language;
         _english.SelectedItem = _s.PreferredEnglish;
         if (_english.SelectedIndex < 0) _english.SelectedIndex = 0;
-        _mother.Text = _s.MotherTongue;
+        _mother.SelectedItem = _mother.Items.Contains(_s.MotherTongue) ? _s.MotherTongue : "";
         _picky.Checked = _s.Picky;
         _selectAll.Checked = _s.SelectAllIfNothingSelected;
+        _live.Checked = _s.LiveMode;
+        _blocked.Text = _s.BlockedApps;
         _ltUrl.Text = _s.LanguageToolUrl;
         _autoStart.Checked = _s.AutoStartLocalServer;
         _model.Text = _s.ClaudeModel;
@@ -113,9 +121,11 @@ internal sealed class SettingsForm : Form
         _s.Hotkey = (string?)_hotkey.SelectedItem ?? HotkeyChoice.All[0].Label;
         _s.Language = string.IsNullOrWhiteSpace(_language.Text) ? "auto" : _language.Text.Trim();
         _s.PreferredEnglish = (string?)_english.SelectedItem ?? "en-US";
-        _s.MotherTongue = _mother.Text.Trim();
+        _s.MotherTongue = (string?)_mother.SelectedItem ?? "";
         _s.Picky = _picky.Checked;
         _s.SelectAllIfNothingSelected = _selectAll.Checked;
+        _s.LiveMode = _live.Checked;
+        _s.BlockedApps = _blocked.Text.Trim();
         _s.LanguageToolUrl = string.IsNullOrWhiteSpace(_ltUrl.Text) ? "http://127.0.0.1:8081" : _ltUrl.Text.Trim();
         _s.AutoStartLocalServer = _autoStart.Checked;
         _s.ClaudeModel = string.IsNullOrWhiteSpace(_model.Text) ? ClaudeRewriter.DefaultModel : _model.Text.Trim();
