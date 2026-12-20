@@ -159,8 +159,11 @@ internal sealed class TrayApp : ApplicationContext
             _liveCheckedKey = snap.ElementKey;
             _liveCheckedText = snap.Text;
             _badge.SetState(result.Issues.Count, checking: false);
-            _badge.PlaceAt((_focus ?? snap).Bounds);
-            if (!snap.Bounds.IsEmpty && !_badge.Visible) _badge.Show();
+            var box = (_focus ?? snap).Bounds;
+            if (box.IsEmpty && Native.CaretScreenPos(snap.Window) is { } caret)
+                box = new Rectangle(caret.X, caret.Y - 20, 60, 24);
+            _badge.PlaceAt(box);
+            if (!box.IsEmpty && !_badge.Visible) _badge.Show();
             Log.Write($"live: app={snap.ProcessName} chars={snap.Text.Length} lang={result.LanguageCode} issues={result.Issues.Count}");
         }
         catch (OperationCanceledException) { }
@@ -208,7 +211,17 @@ internal sealed class TrayApp : ApplicationContext
         try
         {
             var app = ProcessNameOf(target);
-            var grab = await TextBridge.CopySelectionAsync(_settings.SelectAllIfNothingSelected, selectAllFirst);
+            TextBridge.Grab? grab;
+            try
+            {
+                grab = await TextBridge.CopySelectionAsync(target, _settings.SelectAllIfNothingSelected, selectAllFirst);
+            }
+            catch (TextBridge.FocusLostException)
+            {
+                Log.Write($"check: app={app} aborted, focus moved to {ProcessNameOf(Native.GetForegroundWindow())}");
+                _tray.ShowBalloonTip(3000, "Focus changed", "Another window took focus before the text could be read. Try again.", ToolTipIcon.None);
+                return;
+            }
             // Diagnostics: lengths and counts only, never the text itself.
             Log.Write($"check: app={app} chars={grab?.Text.Length ?? 0} selectAll={grab?.UsedSelectAll}");
             if (grab is null || string.IsNullOrWhiteSpace(grab.Text))
