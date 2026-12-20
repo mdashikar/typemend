@@ -42,6 +42,18 @@ public class LiveLanguageToolTests
         Assert.Equal(3, result.Issues.Count);
     }
 
+    [Theory]
+    [InlineData("hej bro, du ar bra")]
+    [InlineData("ok i will go tmrw")]
+    [InlineData("ami valo achi, tumi?")]
+    public async Task ShortChatFallsBackToEnglish(string text)
+    {
+        if (Url is null) return;
+        using var lt = new LanguageToolClient(Url);
+        var result = await lt.CheckAsync(text, "auto");
+        Assert.StartsWith("en", result.LanguageCode);
+    }
+
     [Fact]
     public async Task UnreachableServerGivesFriendlyError()
     {

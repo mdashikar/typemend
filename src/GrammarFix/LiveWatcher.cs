@@ -57,41 +57,60 @@ internal sealed class LiveWatcher : IDisposable
         }
     }
 
+    private static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase)
+        { "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "msedgewebview2" };
+
+    private string _lastLoggedKey = "";
+
+    /// <summary>Writes one diagnostic line per newly focused element (control type and decision, never text).</summary>
+    private void Note(string key, string app, string type, string decision)
+    {
+        if (key == _lastLoggedKey) return;
+        _lastLoggedKey = key;
+        Log.Write($"focus: app={app} type={type} -> {decision}");
+    }
+
     private FocusSnapshot? Read()
     {
         var el = AutomationElement.FocusedElement;
         if (el is null) return null;
         var cur = el.Current;
-        if (cur.ProcessId == _ownPid || cur.IsPassword || !cur.IsEnabled) return null;
-
-        var type = cur.ControlType;
-        bool textual = type == ControlType.Edit || type == ControlType.Document;
-        if (!textual) return null;
-
+        if (cur.ProcessId == _ownPid) return null;
+        var key = $"{cur.ProcessId}:{string.Join('.', el.GetRuntimeId())}";
         var name = ProcessName(cur.ProcessId);
+        var type = cur.ControlType;
+        var typeName = type.ProgrammaticName.Replace("ControlType.", "");
+
+        if (cur.IsPassword) { Note(key, name, typeName, "skip: password"); return null; }
+        if (type != ControlType.Edit && type != ControlType.Document) { Note(key, name, typeName, "skip: not a text box"); return null; }
         foreach (var b in BlockedProcesses)
-            if (b.Length > 0 && name.Equals(b, StringComparison.OrdinalIgnoreCase)) return null;
+            if (b.Length > 0 && name.Equals(b, StringComparison.OrdinalIgnoreCase)) { Note(key, name, typeName, "skip: blocked app"); return null; }
 
         string? text = null;
         bool hasValue = el.TryGetCurrentPattern(ValuePattern.Pattern, out var vp);
-        // A Document without a writable value is usually a whole web page or a read-only viewer: skip it.
-        if (type == ControlType.Document && !hasValue) return null;
+        bool hasText = el.TryGetCurrentPattern(TextPattern.Pattern, out var tp);
+        // In a browser, a Document without a writable value is the page itself, not a text box.
+        if (type == ControlType.Document && !hasValue && Browsers.Contains(name))
+        {
+            Note(key, name, typeName, $"skip: browser page (text={hasText})");
+            return null;
+        }
         if (hasValue)
         {
             var v = (ValuePattern)vp;
-            if (v.Current.IsReadOnly) return null;
+            if (v.Current.IsReadOnly) { Note(key, name, typeName, "skip: read-only"); return null; }
             text = v.Current.Value;
         }
-        if (string.IsNullOrEmpty(text) && el.TryGetCurrentPattern(TextPattern.Pattern, out var tp))
+        if (string.IsNullOrEmpty(text) && hasText)
             text = ((TextPattern)tp).DocumentRange.GetText(MaxChars);
-        if (text is null) return null;
+        if (text is null) { Note(key, name, typeName, $"skip: no readable text (value={hasValue}, text={hasText})"); return null; }
         if (text.Length > MaxChars) text = text[..MaxChars];
 
         var r = cur.BoundingRectangle;
         var bounds = r.IsEmpty || double.IsInfinity(r.Width)
             ? Rectangle.Empty
             : new Rectangle((int)r.Left, (int)r.Top, (int)r.Width, (int)r.Height);
-        var key = $"{cur.ProcessId}:{string.Join('.', el.GetRuntimeId())}";
+        Note(key, name, typeName, $"watch (value={hasValue}, text={hasText}, bounds={(bounds.IsEmpty ? "none" : "ok")})");
         return new FocusSnapshot(Native.GetForegroundWindow(), cur.ProcessId, name, text, bounds, key);
     }
 

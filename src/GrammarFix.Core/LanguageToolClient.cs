@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace GrammarFix.Core;
 
-public sealed record CheckResult(IReadOnlyList<Issue> Issues, string LanguageCode, string LanguageName);
+public sealed record CheckResult(IReadOnlyList<Issue> Issues, string LanguageCode, string LanguageName, double Confidence = 1.0);
 
 public sealed class LanguageToolException : Exception
 {
@@ -76,7 +76,15 @@ public sealed class LanguageToolClient : IDisposable
             throw new LanguageToolException("LanguageTool took too long to answer.", e);
         }
 
-        return Parse(text, body);
+        var result = Parse(text, body);
+
+        // Auto-detect is unreliable on short, informal chat messages (it picked Swedish for casual English).
+        // Unless the text is long and the detector is sure, fall back to the preferred English variant.
+        var english = preferredEnglish.Split('-')[0];
+        if (form[1].Value == "auto" && !result.LanguageCode.StartsWith(english, StringComparison.OrdinalIgnoreCase)
+            && (text.Length < 120 || result.Confidence < 0.9))
+            return await CheckAsync(text, preferredEnglish, motherTongue, picky, preferredEnglish, ct).ConfigureAwait(false);
+        return result;
     }
 
     /// <summary>Parses a /v2/check JSON response. Public so it can be tested without a server.</summary>
@@ -122,12 +130,16 @@ public sealed class LanguageToolClient : IDisposable
         }
 
         string code = "", name = "";
+        double confidence = 1.0;
         if (root.TryGetProperty("language", out var lang))
         {
             code = lang.TryGetProperty("code", out var c) ? c.GetString() ?? "" : "";
             name = lang.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            if (lang.TryGetProperty("detectedLanguage", out var dl) && dl.TryGetProperty("confidence", out var conf)
+                && conf.ValueKind == JsonValueKind.Number)
+                confidence = conf.GetDouble();
         }
-        return new CheckResult(issues, code, name);
+        return new CheckResult(issues, code, name, confidence);
     }
 
     private static string Trim(string s) => s.Length > 200 ? s[..200] + "…" : s;

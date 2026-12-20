@@ -9,7 +9,7 @@ text with the fixes. Press **Enter** to put the corrected text back, or **Esc** 
 The grammar check runs **on your PC** with [LanguageTool](https://languagetool.org). Nothing is sent
 anywhere unless you click **Rewrite**, which sends just that text to Claude (optional, needs an API key).
 
-**Live checking (new in 0.2):** while you type, a small round badge sits at the bottom-right corner of the
+**Live checking (since 0.2):** while you type, a small round badge sits at the bottom-right corner of the
 box. Red with a number means issues were found; green tick means it looks fine. Click the badge to open
 the same card with the fixes. Turn it off from the tray menu (**Live checking**) or in Settings.
 Underlines directly under the words come later.
@@ -76,6 +76,8 @@ key and model, and **Start with Windows**.
 
 * "Your first language" only offers languages LanguageTool supports. It has no Bengali, Hindi or Urdu module,
   and if an unsupported code is set it is now ignored instead of breaking every check (0.1 bug).
+* Language auto-detect is unreliable on short chat messages, so unless a message is long and clearly in
+  another language, GrammarFix checks it as English (the variant set in Settings). (0.3)
 * Live checking needs the app to expose its text box to UI Automation. WhatsApp desktop, Chrome and Edge do.
   Where it doesn't, the hotkey still works.
 

@@ -38,13 +38,20 @@ internal static class TextBridge
 
     /// <summary>Copies the current selection. If nothing is selected and <paramref name="selectAllIfEmpty"/> is set,
     /// selects all text in the focused box first (handy in chat boxes).</summary>
-    public static async Task<Grab?> CopySelectionAsync(bool selectAllIfEmpty, bool selectAllFirst = false)
+    /// <summary>Thrown when the user switched to another window before the text could be copied.</summary>
+    public sealed class FocusLostException : Exception { }
+
+    public static async Task<Grab?> CopySelectionAsync(IntPtr target, bool selectAllIfEmpty, bool selectAllFirst = false)
     {
+        // Never send Ctrl+C / Ctrl+A to a window other than the one the user pressed the hotkey in.
+        void EnsureTarget() { if (GetForegroundWindow() != target) throw new FocusLostException(); }
+        EnsureTarget();
         var saved = ClipboardSnapshot.Take();
         try
         {
             if (selectAllFirst)
             {
+                EnsureTarget();
                 SendCtrlChord('A');
                 await Task.Delay(80);
                 var all = await TryCopyAsync();
@@ -54,6 +61,7 @@ internal static class TextBridge
             if (!string.IsNullOrEmpty(text)) return new Grab(text, false);
             if (!selectAllIfEmpty) return null;
 
+            EnsureTarget();
             SendCtrlChord('A');
             await Task.Delay(80);
             text = await TryCopyAsync();
@@ -68,6 +76,7 @@ internal static class TextBridge
     private static async Task<string?> TryCopyAsync()
     {
         ClipboardSnapshot.TryClear();
+        if (Clipboard.ContainsText()) return null; // couldn't clear: never risk reading old clipboard text
         uint seq = GetClipboardSequenceNumber();
         SendCtrlChord('C');
         var until = Environment.TickCount64 + 800;
