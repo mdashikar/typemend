@@ -58,7 +58,7 @@ internal sealed class LiveWatcher : IDisposable
     }
 
     private static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase)
-        { "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "msedgewebview2" };
+        { "chrome", "msedge", "firefox", "opera", "opera_gx", "brave", "vivaldi", "msedgewebview2", "WhatsApp.Root" };
 
     private string _lastLoggedKey = "";
 
@@ -82,17 +82,30 @@ internal sealed class LiveWatcher : IDisposable
         var typeName = type.ProgrammaticName.Replace("ControlType.", "");
 
         if (cur.IsPassword) { Note(key, name, typeName, "skip: password"); return null; }
-        if (type != ControlType.Edit && type != ControlType.Document) { Note(key, name, typeName, "skip: not a text box"); return null; }
+        // Browsers expose rich editors (contenteditable: Gmail, WhatsApp Web, Messenger) as a Group.
+        if (type != ControlType.Edit && type != ControlType.Document && type != ControlType.Group)
+        {
+            Note(key, name, typeName, "skip: not a text box");
+            return null;
+        }
         foreach (var b in BlockedProcesses)
             if (b.Length > 0 && name.Equals(b, StringComparison.OrdinalIgnoreCase)) { Note(key, name, typeName, "skip: blocked app"); return null; }
 
         string? text = null;
         bool hasValue = el.TryGetCurrentPattern(ValuePattern.Pattern, out var vp);
         bool hasText = el.TryGetCurrentPattern(TextPattern.Pattern, out var tp);
-        // In a browser, a Document without a writable value is the page itself, not a text box.
-        if (type == ControlType.Document && !hasValue && Browsers.Contains(name))
+        // Without a writable value (contenteditable, or a whole page), only accept it if its text is editable.
+        if (!hasValue && (type == ControlType.Group || (type == ControlType.Document && Browsers.Contains(name))))
         {
-            Note(key, name, typeName, $"skip: browser page (text={hasText})");
+            if (!hasText || !IsEditableText((TextPattern)tp))
+            {
+                Note(key, name, typeName, $"skip: not editable (text={hasText})");
+                return null;
+            }
+        }
+        else if (type == ControlType.Group && !hasValue)
+        {
+            Note(key, name, typeName, "skip: not a text box");
             return null;
         }
         if (hasValue)
@@ -112,6 +125,16 @@ internal sealed class LiveWatcher : IDisposable
             : new Rectangle((int)r.Left, (int)r.Top, (int)r.Width, (int)r.Height);
         Note(key, name, typeName, $"watch (value={hasValue}, text={hasText}, bounds={(bounds.IsEmpty ? "none" : "ok")})");
         return new FocusSnapshot(Native.GetForegroundWindow(), cur.ProcessId, name, text, bounds, key);
+    }
+
+    private static bool IsEditableText(TextPattern tp)
+    {
+        try
+        {
+            var ro = tp.DocumentRange.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
+            return ro is bool b && !b;
+        }
+        catch { return false; }
     }
 
     private string ProcessName(int pid)
