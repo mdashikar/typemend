@@ -6,6 +6,7 @@ namespace GrammarFix;
 internal sealed class TrayApp : ApplicationContext
 {
     private const int HotkeyId = 0x4746; // "GF"
+    private const int TabHotkeyId = 0x4747; // Tab, registered only while a suggestion strip is showing
     private const int MaxChars = 10_000;
 
     private AppSettings _settings = AppSettings.Load();
@@ -15,6 +16,9 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _checkItem, _pauseItem, _serverItem, _liveItem;
     private readonly LiveWatcher _live = new();
     private readonly BadgeForm _badge = new();
+    private readonly StripForm _strip = new();
+    private bool _tabRegistered;
+    private FocusSnapshot? _stripFor;
     private readonly System.Windows.Forms.Timer _liveTimer = new() { Interval = 250 };
     private FocusSnapshot? _focus;
     private DateTime _focusChanged;
@@ -56,12 +60,18 @@ internal sealed class TrayApp : ApplicationContext
         };
         _tray.DoubleClick += (_, _) => ShowSettings();
 
-        _hotkeyWindow.HotkeyPressed += OnHotkey;
+        _hotkeyWindow.HotkeyPressed += id =>
+        {
+            if (id == HotkeyId) OnHotkey();
+            else if (id == TabHotkeyId) OnTabPressed();
+        };
         RegisterHotkey(showErrors: true);
         StartServer();
 
         _ = _badge.Handle; // create the window on the UI thread now
         _badge.BadgeClicked += OnBadgeClicked;
+        _ = _strip.Handle;
+        _strip.StripClicked += OnTabPressed;
         ApplyLiveSettings();
         _live.Snapshot += snap => _hotkeyWindow.BeginInvokeSafe(() => OnFocusSnapshot(snap));
         _liveTimer.Tick += (_, _) => OnLiveTick();
@@ -116,6 +126,59 @@ internal sealed class TrayApp : ApplicationContext
     {
         _liveCts?.Cancel();
         if (_badge.Visible) _badge.Hide();
+        HideStrip();
+    }
+
+    private void HideStrip()
+    {
+        if (_tabRegistered)
+        {
+            Native.UnregisterHotKey(_hotkeyWindow.Handle, TabHotkeyId);
+            _tabRegistered = false;
+        }
+        _stripFor = null;
+        if (_strip.Visible) _strip.Hide();
+    }
+
+    /// <summary>Shows the corrected text above the box, and lets Tab apply it.</summary>
+    private void ShowStrip(FocusSnapshot snap, CheckResult result)
+    {
+        if (!_settings.TabToApply || snap.Bounds.IsEmpty) { HideStrip(); return; }
+        var correction = Corrector.Apply(snap.Text, result.Issues);
+        if (correction.AppliedCount == 0) { HideStrip(); return; }
+        _stripFor = snap;
+        _strip.ShowFor(correction.Segments, snap.Bounds);
+        if (!_tabRegistered)
+            _tabRegistered = Native.RegisterHotKey(_hotkeyWindow.Handle, TabHotkeyId, Native.MOD_NOREPEAT, (uint)Keys.Tab);
+    }
+
+    /// <summary>Tab while a suggestion shows: re-read the whole box, fix it, and paste it back.</summary>
+    private async void OnTabPressed()
+    {
+        var snap = _stripFor;
+        HideStrip();
+        if (snap is null || _busy) return;
+        _busy = true;
+        try
+        {
+            if (Native.GetForegroundWindow() != snap.Window) Native.SetForegroundWindow(snap.Window);
+            await Task.Delay(30);
+            // Copy the box's real contents rather than trusting the accessibility text (emoji, formatting).
+            var grab = await TextBridge.CopySelectionAsync(snap.Window, selectAllIfEmpty: false, selectAllFirst: true);
+            if (grab is null || string.IsNullOrWhiteSpace(grab.Text)) return;
+            var result = await _lt.CheckAsync(grab.Text, _settings.Language, _settings.MotherTongue, _settings.Picky, _settings.PreferredEnglish);
+            var correction = Corrector.Apply(grab.Text, result.Issues);
+            Log.Write($"tab-apply: app={snap.ProcessName} chars={grab.Text.Length} fixes={correction.AppliedCount}");
+            if (correction.AppliedCount == 0) { TextBridge.SendKey(Keys.End); return; }
+            await TextBridge.PasteAsync(snap.Window, correction.Text);
+        }
+        catch (TextBridge.FocusLostException) { }
+        catch (Exception e) { Log.Write("tab-apply failed: " + e.Message); }
+        finally
+        {
+            _busy = false;
+            _liveCheckedKey = null; // re-check what is in the box now
+        }
     }
 
     /// <summary>Called twice a second with the box that has focus (or null).</summary>
@@ -134,6 +197,7 @@ internal sealed class TrayApp : ApplicationContext
         {
             _focusChanged = DateTime.UtcNow;
             _livePending = true;
+            HideStrip(); // the suggestion no longer matches what's typed
             if (!sameBox) HideBadge();
         }
         _focus = snap;
@@ -166,6 +230,7 @@ internal sealed class TrayApp : ApplicationContext
             _liveCheckedText = snap.Text;
             _liveCheckedCount = result.Issues.Count;
             ShowBadge(_focus ?? snap, result.Issues.Count);
+            ShowStrip(_focus ?? snap, result);
             Log.Write($"live: app={snap.ProcessName} chars={snap.Text.Length} lang={result.LanguageCode} issues={result.Issues.Count}");
         }
         catch (OperationCanceledException) { }
@@ -358,6 +423,8 @@ internal sealed class TrayApp : ApplicationContext
         _live.Dispose();
         _liveTimer.Stop();
         _badge.Close();
+        HideStrip();
+        _strip.Close();
         _tray.Visible = false;
         _tray.Dispose();
         _host.Dispose();
@@ -371,13 +438,13 @@ internal sealed class TrayApp : ApplicationContext
 internal sealed class HotkeyWindow : NativeWindow
 {
     private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
-    public event Action? HotkeyPressed;
+    public event Action<int>? HotkeyPressed;
 
     public HotkeyWindow() => CreateHandle(new CreateParams());
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == Native.WM_HOTKEY) HotkeyPressed?.Invoke();
+        if (m.Msg == Native.WM_HOTKEY) HotkeyPressed?.Invoke((int)m.WParam);
         base.WndProc(ref m);
     }
 

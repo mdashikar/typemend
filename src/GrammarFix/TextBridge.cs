@@ -36,6 +36,13 @@ internal static class TextBridge
 
     public sealed record Grab(string Text, bool UsedSelectAll);
 
+    /// <summary>Taps a single key (used to drop a select-all selection when nothing needs fixing).</summary>
+    public static void SendKey(Keys key)
+    {
+        var arr = new[] { Key((ushort)key, false), Key((ushort)key, true) };
+        SendInput((uint)arr.Length, arr, Marshal.SizeOf<INPUT>());
+    }
+
     /// <summary>Copies the current selection. If nothing is selected and <paramref name="selectAllIfEmpty"/> is set,
     /// selects all text in the focused box first (handy in chat boxes).</summary>
     /// <summary>Thrown when the user switched to another window before the text could be copied.</summary>
