@@ -114,6 +114,13 @@ public static partial class AiPrompts
         return (needsSpace ? " " : "") + s;
     }
 
+    [GeneratedRegex(@"</?[A-Za-z][A-Za-z0-9]{0,11}>")]
+    private static partial Regex Tags();
+
+    // "I>i have..." : what's left of "<I>" when the model drops the "<".
+    [GeneratedRegex(@"^[A-Za-z]{1,4}>(?=\S)")]
+    private static partial Regex BrokenTagStart();
+
     [GeneratedRegex(@"<think>.*?</think>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex Thinking();
 
@@ -125,7 +132,10 @@ public static partial class AiPrompts
         if (s.EndsWith("</text>")) s = s[..^7];
         s = s.Trim('\n', '\r');
         if (s.StartsWith("```") && s.EndsWith("```") && s.Length >= 6) s = s[3..^3].Trim('\n', '\r');
-        if (s.Length == 0) throw new InvalidOperationException("The AI returned an empty answer.");
+        // Small models sometimes wrap words in markup (<i>, <b>, <fixed>) or leave half a tag at the start.
+        s = Tags().Replace(s, "");
+        s = BrokenTagStart().Replace(s, "");
+        if (s.Trim().Length == 0) throw new InvalidOperationException("The AI returned an empty answer.");
         return s;
     }
 }
@@ -280,15 +290,23 @@ public static class AiGrammar
     }
 
     /// <summary>LanguageTool issues first; AI issues are added where they don't overlap one.</summary>
-    public static IReadOnlyList<Issue> Merge(IReadOnlyList<Issue> languageTool, IReadOnlyList<Issue> ai)
+    /// <summary>
+    /// Merges LanguageTool's and the AI's fixes. The AI fixes whole sentences, so where both touch the same
+    /// words, or words right next to each other, the AI's fix wins; otherwise "he dont know what he are doing"
+    /// could get LanguageTool's "he's" and the AI's "is" at once.
+    /// </summary>
+    public static IReadOnlyList<Issue> Merge(string text, IReadOnlyList<Issue> languageTool, IReadOnlyList<Issue> ai)
     {
-        var merged = new List<Issue>(languageTool);
-        foreach (var a in ai)
+        bool Touches(Issue l, Issue a)
         {
-            bool overlaps = languageTool.Any(l =>
-                a.Offset < l.Offset + Math.Max(l.Length, 1) && l.Offset < a.Offset + Math.Max(a.Length, 1));
-            if (!overlaps) merged.Add(a);
+            int lEnd = l.Offset + Math.Max(l.Length, 1), aEnd = a.Offset + Math.Max(a.Length, 1);
+            if (a.Offset < lEnd && l.Offset < aEnd) return true;
+            int gapStart = Math.Min(lEnd, aEnd), gapEnd = Math.Max(l.Offset, a.Offset);
+            if (gapEnd < gapStart || gapEnd > text.Length) return false;
+            return text[gapStart..gapEnd].All(char.IsWhiteSpace);
         }
+        var merged = new List<Issue>(ai);
+        merged.AddRange(languageTool.Where(l => !ai.Any(a => Touches(l, a))));
         return merged.OrderBy(i => i.Offset).ToList();
     }
 }

@@ -418,7 +418,7 @@ internal sealed class TrayApp : ApplicationContext
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var corrected = await ai.RewriteAsync(text, RewriteStyle.Fix, ct);
             var aiIssues = AiGrammar.IssuesFromCorrection(text, corrected);
-            var merged = AiGrammar.Merge(lt.Issues, aiIssues);
+            var merged = AiGrammar.Merge(text, lt.Issues, aiIssues);
             Log.Write($"ai: chars={text.Length} ai_issues={aiIssues.Count} added={merged.Count - lt.Issues.Count} ms={sw.ElapsedMilliseconds}");
             return lt with { Issues = merged };
         }

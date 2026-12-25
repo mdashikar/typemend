@@ -15,7 +15,7 @@ public static class Assist
         {
             var corrected = await ai.RewriteAsync(text, RewriteStyle.Fix, ct).ConfigureAwait(false);
             var aiIssues = AiGrammar.IssuesFromCorrection(text, corrected);
-            var merged = AiGrammar.Merge(lt.Issues, aiIssues);
+            var merged = AiGrammar.Merge(text, lt.Issues, aiIssues);
             return (lt with { Issues = merged }, aiIssues.Count, sw.ElapsedMilliseconds, null);
         }
         catch (OperationCanceledException) { throw; }

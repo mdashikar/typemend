@@ -28,9 +28,33 @@ public class AiTests
         var text = "i has a apple";
         var lt = new[] { new Issue { Offset = 0, Length = 1, Original = "i", Suggestions = new[] { "I" } } };
         var ai = AiGrammar.IssuesFromCorrection(text, "I have an apple");
-        var merged = AiGrammar.Merge(lt, ai);
+        var merged = AiGrammar.Merge(text, lt, ai);
         Assert.Equal("I have an apple", Corrector.Apply(text, merged).Text);
-        Assert.Equal(1, merged.Count(i => i.RuleId != "AI"));
+    }
+
+    [Fact]
+    public void MergeKeepsLanguageToolFixesAwayFromTheAiOnes()
+    {
+        var text = "teh cat is here and he are late";
+        var lt = new[] { new Issue { Offset = 0, Length = 3, Original = "teh", Suggestions = new[] { "the" } } };
+        var ai = AiGrammar.IssuesFromCorrection(text, "teh cat is here and he is late");
+        Assert.Equal("the cat is here and he is late", Corrector.Apply(text, AiGrammar.Merge(text, lt, ai)).Text);
+    }
+
+    [Fact]
+    public void MergePrefersTheAiWhereBothFixNeighbouringWords()
+    {
+        var text = "He don't know what he are doing";
+        var lt = new[] { new Issue { Offset = 19, Length = 2, Original = "he", Suggestions = new[] { "he's" } } };
+        var ai = AiGrammar.IssuesFromCorrection(text, "He doesn't know what he is doing");
+        Assert.Equal("He doesn't know what he is doing", Corrector.Apply(text, AiGrammar.Merge(text, lt, ai)).Text);
+    }
+
+    [Fact]
+    public void CleanStripsMarkupTheModelAdds()
+    {
+        Assert.Equal("I have an apple and he doesn't know it", AiPrompts.Clean("<i>I have an apple and he doesn't know it</i>"));
+        Assert.Equal("i have an apple and he don't know it", AiPrompts.Clean("I>i have an apple and he don't know it</i>"));
     }
 
     [Fact]
