@@ -113,7 +113,7 @@ public class OllamaNativeTests
         var ai = new OpenAiCompatibleRewriter("http://localhost:11434/v1", "llama3.2:3b", null, h);
         Assert.True(ai.IsOllama);
         Assert.Equal(" link to the notes?", await ai.ContinueAsync("Can you send me the"));
-        Assert.Equal("http://localhost:11434/api/chat", h.Url);
+        Assert.Equal("http://127.0.0.1:11434/api/chat", h.Url);
         Assert.Contains("\"keep_alive\":\"30m\"", h.Body);
         Assert.Contains("\"num_predict\":24", h.Body);
     }
