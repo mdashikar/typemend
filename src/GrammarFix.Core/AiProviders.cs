@@ -11,6 +11,9 @@ public enum RewriteStyle { Fix, Polite, Shorter, Formal, Casual }
 public interface IAiRewriter
 {
     Task<string> RewriteAsync(string text, RewriteStyle style, CancellationToken ct = default);
+
+    /// <summary>Predicts how the writer will continue. Returns "" when there's nothing sensible to add.</summary>
+    Task<string> ContinueAsync(string text, CancellationToken ct = default);
 }
 
 public enum AiProviderKind { None, Ollama, LmStudio, Claude, OpenAI, Gemini, OpenRouter, Groq, Custom }
@@ -73,6 +76,32 @@ public static partial class AiPrompts
 
     public static string User(string text, RewriteStyle style) => $"{Instruction(style)}\n\n<text>\n{text}\n</text>";
 
+    public const string ContinueSystem =
+        "You are the autocomplete in a desktop writing assistant, like a phone keyboard's next-words suggestion. " +
+        "Given the start of a message the user is typing, predict the words they will most likely type next, " +
+        "in the same language, tone and style. Suggest at most 8 words, ending at a natural break. " +
+        "Reply with only the words to append (no quotes, no explanation, do not repeat the given text). " +
+        "If the message already looks finished, reply with nothing.";
+
+    public static string ContinueUser(string text) => $"<typed>{text}</typed>";
+
+    /// <summary>Tidies a predicted continuation so it can be appended directly after <paramref name="typed"/>.</summary>
+    public static string CleanContinuation(string typed, string raw)
+    {
+        var s = Thinking().Replace(raw ?? "", "").Replace("<typed>", "").Replace("</typed>", "").Trim().Trim('"', '“', '”');
+        s = s.Split('\n')[0].Trim();
+        if (s.Length == 0) return "";
+        // Some models repeat the end of what was typed; drop the overlap.
+        var tail = typed.TrimEnd();
+        for (int n = Math.Min(tail.Length, s.Length); n >= 3; n--)
+            if (s.StartsWith(tail[^n..], StringComparison.OrdinalIgnoreCase)) { s = s[n..].TrimStart(); break; }
+        if (s.Length == 0) return "";
+        var words = s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length > 10) s = string.Join(' ', words.Take(10));
+        bool needsSpace = typed.Length > 0 && !char.IsWhiteSpace(typed[^1]) && !".,!?;:)".Contains(s[0]);
+        return (needsSpace ? " " : "") + s;
+    }
+
     [GeneratedRegex(@"<think>.*?</think>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex Thinking();
 
@@ -111,18 +140,26 @@ public sealed class OpenAiCompatibleRewriter : IAiRewriter
             _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
     }
 
-    public async Task<string> RewriteAsync(string text, RewriteStyle style, CancellationToken ct = default)
+    public async Task<string> RewriteAsync(string text, RewriteStyle style, CancellationToken ct = default) =>
+        AiPrompts.Clean(await AskAsync(AiPrompts.System, AiPrompts.User(text, style), null, ct).ConfigureAwait(false));
+
+    public async Task<string> ContinueAsync(string text, CancellationToken ct = default) =>
+        AiPrompts.CleanContinuation(text, await AskAsync(AiPrompts.ContinueSystem, AiPrompts.ContinueUser(text), 40, ct).ConfigureAwait(false));
+
+    private async Task<string> AskAsync(string system, string user, int? maxTokens, CancellationToken ct)
     {
-        var body = JsonSerializer.Serialize(new
+        var payload = new Dictionary<string, object>
         {
-            model = _model,
-            stream = false,
-            messages = new object[]
+            ["model"] = _model,
+            ["stream"] = false,
+            ["messages"] = new object[]
             {
-                new { role = "system", content = AiPrompts.System },
-                new { role = "user", content = AiPrompts.User(text, style) },
+                new { role = "system", content = system },
+                new { role = "user", content = user },
             },
-        });
+        };
+        if (maxTokens is { } m) payload["max_tokens"] = m;
+        var body = JsonSerializer.Serialize(payload);
         using var resp = await _http.PostAsync(_endpoint, new StringContent(body, Encoding.UTF8, "application/json"), ct)
             .ConfigureAwait(false);
         var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
@@ -130,8 +167,7 @@ public sealed class OpenAiCompatibleRewriter : IAiRewriter
             throw new InvalidOperationException($"AI server answered {(int)resp.StatusCode}: {(json.Length > 200 ? json[..200] : json)}");
 
         using var doc = JsonDocument.Parse(json);
-        var content = doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
-        return AiPrompts.Clean(content ?? "");
+        return doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
     }
 }
 

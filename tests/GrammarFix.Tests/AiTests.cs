@@ -78,3 +78,16 @@ public class AiTests
         Assert.IsType<ClaudeRewriter>(AiProviders.Create(AiProviderKind.Claude, null, null, "k"));
     }
 }
+
+public class ContinuationTests
+{
+    [Theory]
+    [InlineData("I will send you the", "file tomorrow morning.", " file tomorrow morning.")]
+    [InlineData("I will send you the ", "file tomorrow.", "file tomorrow.")]
+    [InlineData("see you at the", "at the station", " station")]
+    [InlineData("Thanks a lot", "\"!\"", "!")]
+    [InlineData("All done.", "", "")]
+    [InlineData("ok", "<think>x</think>sounds good\nmore", " sounds good")]
+    public void CleansContinuation(string typed, string raw, string expected) =>
+        Assert.Equal(expected, AiPrompts.CleanContinuation(typed, raw));
+}

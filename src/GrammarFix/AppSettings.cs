@@ -20,6 +20,8 @@ internal sealed class AppSettings
     public bool LiveMode { get; set; } = true;
     /// <summary>Show the corrected text above the box while typing; Tab applies it.</summary>
     public bool TabToApply { get; set; } = true;
+    /// <summary>Suggest how the sentence continues (needs an AI provider); Tab accepts.</summary>
+    public bool PredictText { get; set; } = true;
     /// <summary>Process names (without .exe) where live checking stays off.</summary>
     public string BlockedApps { get; set; } =
         "KeePass, KeePassXC, 1Password, Bitwarden, LastPass, Dashlane, WindowsTerminal, cmd, powershell, pwsh, conhost, mstsc, putty, Code, devenv, idea64, rider64";

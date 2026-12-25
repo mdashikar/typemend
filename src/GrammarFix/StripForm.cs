@@ -10,7 +10,8 @@ internal sealed class StripForm : Form
     private readonly Font _font = new("Segoe UI", 10f);
     private readonly Font _bold = new("Segoe UI", 10f, FontStyle.Bold);
     private readonly Font _hint = new("Segoe UI", 8.5f);
-    private const string Hint = "Tab to apply";
+    private string _hintText = "Tab to apply";
+    private readonly Font _italic = new("Segoe UI", 10f, FontStyle.Italic);
 
     public event Action? StripClicked;
 
@@ -47,8 +48,20 @@ internal sealed class StripForm : Form
     }
 
     /// <summary>Shows the corrected text above <paramref name="box"/>.</summary>
-    public void ShowFor(IReadOnlyList<Segment> segments, Rectangle box)
+    /// <summary>Shows a predicted continuation: the end of what was typed, then the suggestion.</summary>
+    public void ShowPrediction(string typed, string continuation, Rectangle box)
     {
+        var tail = typed.Length > 40 ? "…" + typed[^40..] : typed;
+        // Removed = typed (drawn grey), Added = prediction (drawn italic) in prediction mode.
+        ShowFor(new[] { new Segment(tail, SegmentKind.Same), new Segment(continuation, SegmentKind.Added) }, box, predict: true);
+    }
+
+    private bool _predict;
+
+    public void ShowFor(IReadOnlyList<Segment> segments, Rectangle box, bool predict = false)
+    {
+        _predict = predict;
+        _hintText = predict ? "Tab to accept" : "Tab to apply";
         _segments = segments.Where(s => s.Kind != SegmentKind.Removed).ToList();
         var scale = DeviceDpi / 96.0;
         int width = (int)Math.Clamp(box.Width, 260 * scale, 560 * scale);
@@ -68,6 +81,7 @@ internal sealed class StripForm : Form
         var g = e.Graphics;
         using (var border = new Pen(Color.FromArgb(200, 200, 205))) g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
 
+        var Hint = _hintText;
         var hintSize = TextRenderer.MeasureText(g, Hint, _hint);
         int hintX = Width - hintSize.Width - 10;
         var hintRect = new Rectangle(hintX - 4, (Height - hintSize.Height) / 2 - 1, hintSize.Width + 8, hintSize.Height + 2);
@@ -79,8 +93,10 @@ internal sealed class StripForm : Form
         foreach (var seg in _segments)
         {
             var text = seg.Text.Replace("\r", " ").Replace("\n", " ");
-            var font = seg.Kind == SegmentKind.Added ? _bold : _font;
-            var color = seg.Kind == SegmentKind.Added ? Color.FromArgb(10, 120, 60) : Color.FromArgb(40, 40, 45);
+            var font = seg.Kind == SegmentKind.Added ? (_predict ? _italic : _bold) : _font;
+            var color = _predict
+                ? (seg.Kind == SegmentKind.Added ? Color.FromArgb(40, 80, 160) : Color.FromArgb(130, 130, 135))
+                : (seg.Kind == SegmentKind.Added ? Color.FromArgb(10, 120, 60) : Color.FromArgb(40, 40, 45));
             var size = TextRenderer.MeasureText(g, text, font, Size.Empty, flags);
             int y = (Height - size.Height) / 2;
             if (x + size.Width > limit)

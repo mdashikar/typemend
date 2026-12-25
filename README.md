@@ -70,6 +70,8 @@ key and model, and **Start with Windows**.
     to the list (marked "AI suggestion"). Choose when: off, only in the card (default), or also while typing
     (badge and Tab strip; with a cloud provider this sends your text each time you pause).
   * **Rewrite** (polite, shorter, formal, casual).
+  * **Line prediction (0.9):** when your message has no mistakes and you pause mid-sentence, the strip shows
+    a guess at the next few words in blue italics. Press **Tab** to add them. Turn it off in Settings.
   Chat subscriptions such as Claude Pro or ChatGPT Plus don't include API access; cloud providers need an API key.
   The key is stored encrypted with Windows DPAPI for your account. Use **Test** in Settings to check it works.
 * **Files:** settings and `log.txt` in `%APPDATA%\GrammarFix`; LanguageTool and Java in `%LOCALAPPDATA%\GrammarFix`.
