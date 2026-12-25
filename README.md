@@ -4,6 +4,10 @@
 It works in every app: WhatsApp, Messenger, Slack, Gmail in the browser, Word, Notepad and the rest.
 It runs on Windows, macOS and Linux.
 
+![Typemend demo: next-word prediction with Tab, live grammar fixes, and the Ctrl+Alt+G card with local AI suggestions](docs/media/demo.gif)
+
+<sub>Recorded on Windows 11 with a local Ollama model (llama3.2:3b). [MP4 version](docs/media/demo.mp4)</sub>
+
 * **Grammar and spelling** from [LanguageTool](https://languagetool.org), running locally. Your text stays on your machine.
 * **Live checking:** a badge on the text box shows how many issues it found. The corrected sentence appears just above the box, and **Tab** applies it.
 * **AI fixes, rewrites and line prediction (optional):** use a free local model ([Ollama](https://ollama.com), LM Studio) or your own API key (Claude, OpenAI, Gemini, OpenRouter, Groq, or any OpenAI-compatible server). The AI catches mistakes LanguageTool misses, rewrites text to be politer, shorter, more formal or more casual, and suggests the rest of your sentence (**Tab** accepts it).
