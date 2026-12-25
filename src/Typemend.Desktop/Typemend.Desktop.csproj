@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Typemend</AssemblyName>
+    <RootNamespace>Typemend.Desktop</RootNamespace>
+    <Version>0.10.0</Version>
+    <Product>Typemend</Product>
+    <Description>Local grammar checker and AI writing assistant for macOS and Linux.</Description>
+    <ApplicationIcon>../Typemend/app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Typemend.Core/Typemend.Core.csproj" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+    <EmbeddedResource Include="../Typemend/app.ico" LogicalName="Typemend.app.ico" />
+  </ItemGroup>
+</Project>

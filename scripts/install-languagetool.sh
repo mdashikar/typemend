@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Installs LanguageTool (the grammar engine Fluentype uses) and a Java runtime for it,
-# into ~/.local/share/Fluentype (Linux) or ~/Library/Application Support/Fluentype (macOS).
+# Installs LanguageTool (the grammar engine Typemend uses) and a Java runtime for it,
+# into ~/.local/share/Typemend (Linux) or ~/Library/Application Support/Typemend (macOS).
 # Nothing is installed system-wide. Run again to update.
 set -euo pipefail
 
 LT_URL="${LT_URL:-https://languagetool.org/download/LanguageTool-stable.zip}"
 case "$(uname -s)" in
-  Darwin) OS=mac;   DEST="$HOME/Library/Application Support/Fluentype" ;;
-  Linux)  OS=linux; DEST="${XDG_DATA_HOME:-$HOME/.local/share}/Fluentype" ;;
+  Darwin) OS=mac;   DEST="$HOME/Library/Application Support/Typemend" ;;
+  Linux)  OS=linux; DEST="${XDG_DATA_HOME:-$HOME/.local/share}/Typemend" ;;
   *) echo "Unsupported OS: $(uname -s)"; exit 1 ;;
 esac
 case "$(uname -m)" in
@@ -39,4 +39,4 @@ fi
 
 echo
 echo "Done. LanguageTool is in: $DEST"
-echo "Start (or restart) Fluentype; it starts the grammar server by itself."
+echo "Start (or restart) Typemend; it starts the grammar server by itself."
