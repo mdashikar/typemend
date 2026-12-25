@@ -1,10 +1,10 @@
 using Fluentype.Core;
 using Xunit;
 
-/// <summary>Runs only when a LanguageTool server is reachable at GRAMMARFIX_LT_URL (e.g. http://127.0.0.1:8081).</summary>
+/// <summary>Runs only when a LanguageTool server is reachable at FLUENTYPE_LT_URL (e.g. http://127.0.0.1:8081).</summary>
 public class LiveLanguageToolTests
 {
-    private static readonly string? Url = Environment.GetEnvironmentVariable("GRAMMARFIX_LT_URL");
+    private static readonly string? Url = Environment.GetEnvironmentVariable("FLUENTYPE_LT_URL");
 
     [Fact]
     public async Task FixesTypicalChatMessage()
