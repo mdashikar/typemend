@@ -27,8 +27,8 @@ public static class AiProviders
     public static readonly AiPreset[] All =
     {
         new(AiProviderKind.None, "Off", "", "", false, true),
-        new(AiProviderKind.Ollama, "Ollama (local, free)", "http://localhost:11434/v1", "llama3.2:3b", false, true),
-        new(AiProviderKind.LmStudio, "LM Studio (local, free)", "http://localhost:1234/v1", "", false, true),
+        new(AiProviderKind.Ollama, "Ollama (local, free)", "http://127.0.0.1:11434/v1", "llama3.2:3b", false, true),
+        new(AiProviderKind.LmStudio, "LM Studio (local, free)", "http://127.0.0.1:1234/v1", "", false, true),
         new(AiProviderKind.Claude, "Claude (Anthropic API key)", "", ClaudeRewriter.DefaultModel, true, false),
         new(AiProviderKind.OpenAI, "OpenAI (API key)", "https://api.openai.com/v1", "", true, false),
         new(AiProviderKind.Gemini, "Google Gemini (API key)", "https://generativelanguage.googleapis.com/v1beta/openai", "", true, false),
@@ -146,7 +146,10 @@ public sealed class OpenAiCompatibleRewriter : IAiRewriter
 
     public OpenAiCompatibleRewriter(string baseUrl, string model, string? apiKey, HttpMessageHandler? handler = null)
     {
-        _endpoint = new Uri(baseUrl.TrimEnd('/') + "/chat/completions");
+        // "localhost" tries IPv6 first; local servers that only listen on 127.0.0.1 then cost ~2 s per request.
+        var url = System.Text.RegularExpressions.Regex.Replace(baseUrl.Trim(), @"^(https?://)localhost(?=[:/]|$)", "${1}127.0.0.1",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        _endpoint = new Uri(url.TrimEnd('/') + "/chat/completions");
         _model = model;
         if (_endpoint.IsLoopback && _endpoint.Port == 11434)
             _ollamaNative = new Uri($"{_endpoint.Scheme}://{_endpoint.Authority}/api/chat");
