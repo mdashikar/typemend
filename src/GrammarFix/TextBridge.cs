@@ -36,6 +36,13 @@ internal static class TextBridge
 
     public sealed record Grab(string Text, bool UsedSelectAll);
 
+    /// <summary>Moves the caret to the end of the text box (Ctrl+End).</summary>
+    public static void SendCtrlEnd()
+    {
+        var arr = new[] { Key(VK_CONTROL, false), Key((ushort)Keys.End, false), Key((ushort)Keys.End, true), Key(VK_CONTROL, true) };
+        SendInput((uint)arr.Length, arr, Marshal.SizeOf<INPUT>());
+    }
+
     /// <summary>Taps a single key (used to drop a select-all selection when nothing needs fixing).</summary>
     public static void SendKey(Keys key)
     {

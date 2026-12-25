@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GrammarFix</AssemblyName>
     <RootNamespace>GrammarFix</RootNamespace>
-    <Version>0.8.0</Version>
+    <Version>0.9.0</Version>
     <Product>GrammarFix</Product>
     <Description>Select text anywhere, press a hotkey, get grammar fixes from a local LanguageTool.</Description>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

@@ -19,6 +19,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly StripForm _strip = new();
     private bool _tabRegistered;
     private FocusSnapshot? _stripFor;
+    private string? _prediction; // set while the strip shows a predicted continuation rather than fixes
     private readonly System.Windows.Forms.Timer _liveTimer = new() { Interval = 250 };
     private FocusSnapshot? _focus;
     private DateTime _focusChanged;
@@ -137,6 +138,7 @@ internal sealed class TrayApp : ApplicationContext
             _tabRegistered = false;
         }
         _stripFor = null;
+        _prediction = null;
         if (_strip.Visible) _strip.Hide();
     }
 
@@ -147,17 +149,68 @@ internal sealed class TrayApp : ApplicationContext
         var correction = Corrector.Apply(snap.Text, result.Issues);
         if (correction.AppliedCount == 0) { HideStrip(); return; }
         _stripFor = snap;
+        _prediction = null;
         _strip.ShowFor(correction.Segments, snap.Bounds);
+        RegisterTab();
+    }
+
+    private void RegisterTab()
+    {
         if (!_tabRegistered)
             _tabRegistered = Native.RegisterHotKey(_hotkeyWindow.Handle, TabHotkeyId, Native.MOD_NOREPEAT, (uint)Keys.Tab);
+    }
+
+    /// <summary>When the message has no fixes, ask the AI how it continues and offer that on the strip.</summary>
+    private async Task OfferPrediction(FocusSnapshot snap, CancellationToken ct)
+    {
+        if (!_settings.PredictText || snap.Bounds.IsEmpty || _strip.Visible) return;
+        var text = snap.Text;
+        var trimmed = text.TrimEnd();
+        if (trimmed.Length < 3 || text.Contains('\n') && text.EndsWith('\n') || ".!?".Contains(trimmed[^1])) return;
+        if (_settings.CreateAi() is not { } ai) return;
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var continuation = await ai.ContinueAsync(text, ct);
+            Log.Write($"predict: chars={text.Length} words={continuation.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length} ms={sw.ElapsedMilliseconds}");
+            if (continuation.Length == 0 || ct.IsCancellationRequested) return;
+            if (_focus?.ElementKey != snap.ElementKey || _focus.Text != text || _card is { IsDisposed: false } || _strip.Visible) return;
+            _stripFor = _focus;
+            _prediction = continuation;
+            _strip.ShowPrediction(text, continuation, _focus.Bounds);
+            RegisterTab();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { Log.Write("predict failed: " + e.Message); }
+    }
+
+    /// <summary>Tab while a prediction shows: move to the end of the box and paste the predicted words.</summary>
+    private async Task AcceptPrediction(FocusSnapshot snap, string continuation)
+    {
+        if (Native.GetForegroundWindow() != snap.Window) Native.SetForegroundWindow(snap.Window);
+        await Task.Delay(30);
+        if (Native.GetForegroundWindow() != snap.Window) return;
+        TextBridge.SendCtrlEnd();
+        await Task.Delay(20);
+        await TextBridge.PasteAsync(snap.Window, continuation);
+        Log.Write($"predict-accept: app={snap.ProcessName} chars={continuation.Length}");
     }
 
     /// <summary>Tab while a suggestion shows: re-read the whole box, fix it, and paste it back.</summary>
     private async void OnTabPressed()
     {
         var snap = _stripFor;
+        var prediction = _prediction;
         HideStrip();
         if (snap is null || _busy) return;
+        if (prediction is not null)
+        {
+            _busy = true;
+            try { await AcceptPrediction(snap, prediction); }
+            catch (Exception e) { Log.Write("predict-accept failed: " + e.Message); }
+            finally { _busy = false; }
+            return;
+        }
         _busy = true;
         try
         {
@@ -233,6 +286,7 @@ internal sealed class TrayApp : ApplicationContext
             _liveCheckedCount = result.Issues.Count;
             ShowBadge(_focus ?? snap, result.Issues.Count);
             ShowStrip(_focus ?? snap, result);
+            var predictTask = OfferPrediction(snap, cts.Token); // only shows if there are no fixes on the strip
 
             if (_settings.AiCheck == AiCheckMode.AlsoWhileTyping && _settings.CreateAi() is { } ai)
             {
@@ -243,6 +297,7 @@ internal sealed class TrayApp : ApplicationContext
                 ShowBadge(_focus, merged.Issues.Count);
                 ShowStrip(_focus, merged);
             }
+            await predictTask;
             Log.Write($"live: app={snap.ProcessName} chars={snap.Text.Length} lang={result.LanguageCode} issues={result.Issues.Count}");
         }
         catch (OperationCanceledException) { }

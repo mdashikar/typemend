@@ -14,6 +14,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _picky = new() { Text = "Picky mode (more style suggestions)", AutoSize = true };
     private readonly CheckBox _live = new() { Text = "Live checking: show an issue badge on the box I'm typing in", AutoSize = true };
     private readonly CheckBox _tab = new() { Text = "Show the corrected text above the box; press Tab to apply it", AutoSize = true };
+    private readonly CheckBox _predict = new() { Text = "Predict the rest of my sentence (needs an AI provider below); Tab accepts", AutoSize = true };
     private readonly TextBox _blocked = new() { Width = 260, Multiline = true, Height = 48, ScrollBars = ScrollBars.Vertical };
     private readonly CheckBox _selectAll = new() { Text = "If nothing is selected, check the whole text box", AutoSize = true };
     private readonly ComboBox _provider = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
@@ -75,6 +76,7 @@ internal sealed class SettingsForm : Form
         Full(_selectAll);
         Full(_live);
         Full(_tab);
+        Full(_predict);
         Row("Never live-check in", _blocked);
 
         Full(Heading("LanguageTool (runs on this PC)"), 12);
@@ -119,6 +121,7 @@ internal sealed class SettingsForm : Form
         _selectAll.Checked = _s.SelectAllIfNothingSelected;
         _live.Checked = _s.LiveMode;
         _tab.Checked = _s.TabToApply;
+        _predict.Checked = _s.PredictText;
         _blocked.Text = _s.BlockedApps;
         _ltUrl.Text = _s.LanguageToolUrl;
         _autoStart.Checked = _s.AutoStartLocalServer;
@@ -191,6 +194,7 @@ internal sealed class SettingsForm : Form
         _s.SelectAllIfNothingSelected = _selectAll.Checked;
         _s.LiveMode = _live.Checked;
         _s.TabToApply = _tab.Checked;
+        _s.PredictText = _predict.Checked;
         _s.BlockedApps = _blocked.Text.Trim();
         _s.LanguageToolUrl = string.IsNullOrWhiteSpace(_ltUrl.Text) ? "http://127.0.0.1:8081" : _ltUrl.Text.Trim();
         _s.AutoStartLocalServer = _autoStart.Checked;
