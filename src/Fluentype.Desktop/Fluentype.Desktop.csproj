@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Fluentype</AssemblyName>
+    <RootNamespace>Fluentype.Desktop</RootNamespace>
+    <Version>0.10.0</Version>
+    <Product>Fluentype</Product>
+    <Description>Local grammar checker and AI writing assistant for macOS and Linux.</Description>
+    <ApplicationIcon>../Fluentype/app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fluentype.Core/Fluentype.Core.csproj" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+    <EmbeddedResource Include="../Fluentype/app.ico" LogicalName="Fluentype.app.ico" />
+  </ItemGroup>
+</Project>

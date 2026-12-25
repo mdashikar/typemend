@@ -1,4 +1,4 @@
-# GrammarFix
+# Fluentype
 
 A small Windows tray app that fixes grammar and spelling in **any** app: WhatsApp desktop,
 Messenger or Gmail in Chrome/Edge, Word, Outlook, Notepad, and so on.
@@ -16,7 +16,7 @@ Underlines directly under the words come later.
 
 ## Install (once)
 
-1. Unzip `GrammarFix-win-x64.zip` somewhere permanent, for example `C:\Users\<you>\Apps\GrammarFix`.
+1. Unzip `Fluentype-win-x64.zip` somewhere permanent, for example `C:\Users\<you>\Apps\Fluentype`.
 2. Open PowerShell in that folder and run:
 
    ```powershell
@@ -24,8 +24,8 @@ Underlines directly under the words come later.
    ```
 
    It downloads LanguageTool (about 250 MB) and a private Java runtime (about 50 MB) into
-   `%LOCALAPPDATA%\GrammarFix`. No admin rights needed.
-3. Double-click `GrammarFix.exe`. A green tick icon appears in the tray (you may need to click the `^` arrow).
+   `%LOCALAPPDATA%\Fluentype`. No admin rights needed.
+3. Double-click `Fluentype.exe`. A green tick icon appears in the tray (you may need to click the `^` arrow).
    The first check after starting takes 5 to 10 seconds while LanguageTool warms up; after that it is fast.
 
 Windows SmartScreen may warn because the exe is not signed: click **More info → Run anyway**.
@@ -62,7 +62,7 @@ key and model, and **Start with Windows**.
 * **Tab to apply:** Tab is registered as a hotkey only while the suggestion strip is showing, and released as
   soon as you type again or leave the box. Pressing it selects the box's text, re-checks it and pastes the fixed version.
 * **Checking:** `POST http://127.0.0.1:8081/v2/check` to the local LanguageTool server, which only listens on
-  this PC. GrammarFix starts it when it launches and stops it when you quit.
+  this PC. Fluentype starts it when it launches and stops it when you quit.
 * **AI (optional, 0.8):** pick a provider in Settings: a free local model through **Ollama** or **LM Studio**
   (nothing leaves the PC), or an API key for **Claude**, **OpenAI**, **Google Gemini**, **OpenRouter**, **Groq**
   or any other OpenAI-compatible server. The AI is used for:
@@ -74,12 +74,12 @@ key and model, and **Start with Windows**.
     a guess at the next few words in blue italics. Press **Tab** to add them. Turn it off in Settings.
   Chat subscriptions such as Claude Pro or ChatGPT Plus don't include API access; cloud providers need an API key.
   The key is stored encrypted with Windows DPAPI for your account. Use **Test** in Settings to check it works.
-* **Files:** settings and `log.txt` in `%APPDATA%\GrammarFix`; LanguageTool and Java in `%LOCALAPPDATA%\GrammarFix`.
+* **Files:** settings and `log.txt` in `%APPDATA%\Fluentype`; LanguageTool and Java in `%LOCALAPPDATA%\Fluentype`.
 
 ## Known limits (MVP)
 
 * Apps running **as administrator** can't receive the keys from a normal app (a Windows rule).
-  Run GrammarFix as admin too if you need that.
+  Run Fluentype as admin too if you need that.
 * A few apps block Ctrl+C or Ctrl+V or use different shortcuts (terminals, some games). Use **Copy** and paste yourself.
 * If you change focus while the card is open, Replace may not find the original box; the text is then left on the
   clipboard and a notice tells you.
@@ -89,19 +89,19 @@ key and model, and **Start with Windows**.
 * "Your first language" only offers languages LanguageTool supports. It has no Bengali, Hindi or Urdu module,
   and if an unsupported code is set it is now ignored instead of breaking every check (0.1 bug).
 * Language auto-detect is unreliable on short chat messages, so unless a message is long and clearly in
-  another language, GrammarFix checks it as English (the variant set in Settings). (0.3)
-* WhatsApp desktop hides its message box from UI Automation, so since 0.6 GrammarFix also listens for
+  another language, Fluentype checks it as English (the variant set in Settings). (0.3)
+* WhatsApp desktop hides its message box from UI Automation, so since 0.6 Fluentype also listens for
   focus events and asks the older MSAA interface about the focused box (the same route Grammarly uses).
 * Live checking needs the app to expose its text box to UI Automation or MSAA. WhatsApp desktop, Chrome, Edge and Opera do, including rich editors such as Gmail compose and Messenger (0.4).
   Where it doesn't, the hotkey still works.
 
 ## Build from source
 
-Needs the .NET 8 SDK. On Windows: `dotnet publish src/GrammarFix -c Release -r win-x64` or run `./build.sh` in Git Bash.
+Needs the .NET 8 SDK. On Windows: `dotnet publish src/Fluentype -c Release -r win-x64` or run `./build.sh` in Git Bash.
 
 ```
-src/GrammarFix.Core   platform-neutral: LanguageTool client, applying fixes, word diff, AI providers (Claude SDK, OpenAI-compatible)
-src/GrammarFix        Windows tray app: hotkey, live badge (UI Automation), clipboard bridge, suggestion card, settings
+src/Fluentype.Core   platform-neutral: LanguageTool client, applying fixes, word diff, AI providers (Claude SDK, OpenAI-compatible)
+src/Fluentype        Windows tray app: hotkey, live badge (UI Automation), clipboard bridge, suggestion card, settings
 tests/                unit tests; set GRAMMARFIX_LT_URL=http://127.0.0.1:8081 to also run live LanguageTool tests
 scripts/              Install-LanguageTool.ps1
 ```

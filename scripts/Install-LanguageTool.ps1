@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-  Downloads LanguageTool and a private Java runtime for GrammarFix. Run once.
+  Downloads LanguageTool and a private Java runtime for Fluentype. Run once.
 
 .DESCRIPTION
-  Everything goes into %LOCALAPPDATA%\GrammarFix (no admin rights, nothing system-wide):
+  Everything goes into %LOCALAPPDATA%\Fluentype (no admin rights, nothing system-wide):
     LanguageTool\  the LanguageTool server (about 250 MB), from languagetool.org
     jre\           Eclipse Temurin Java 21 runtime (about 50 MB), from adoptium.net
-  GrammarFix starts the server itself on 127.0.0.1:8081 (this PC only) when it launches.
+  Fluentype starts the server itself on 127.0.0.1:8081 (this PC only) when it launches.
 
   Run it from PowerShell:
     powershell -ExecutionPolicy Bypass -File .\Install-LanguageTool.ps1
@@ -21,8 +21,8 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # Invoke-WebRequest is very slow with the progress bar on
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$home_ = Join-Path $env:LOCALAPPDATA "GrammarFix"
-$tmp = Join-Path $env:TEMP ("grammarfix-setup-" + [guid]::NewGuid())
+$home_ = Join-Path $env:LOCALAPPDATA "Fluentype"
+$tmp = Join-Path $env:TEMP ("fluentype-setup-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Force -Path $home_, $tmp | Out-Null
 
 function Install-Zip($url, $name, $dest) {
@@ -62,9 +62,9 @@ try {
 
     if ($ok) {
         Write-Host ""
-        Write-Host "Done. LanguageTool works. Start (or restart) GrammarFix.exe." -ForegroundColor Green
+        Write-Host "Done. LanguageTool works. Start (or restart) Fluentype.exe." -ForegroundColor Green
     } else {
-        Write-Warning "LanguageTool was installed but did not answer during the test. Restart GrammarFix and check the tray menu; see log.txt in %APPDATA%\GrammarFix."
+        Write-Warning "LanguageTool was installed but did not answer during the test. Restart Fluentype and check the tray menu; see log.txt in %APPDATA%\Fluentype."
     }
 }
 finally {
