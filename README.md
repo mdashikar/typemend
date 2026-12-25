@@ -45,6 +45,9 @@
 
 Download the latest release for your system from the [Releases page](../../releases).
 
+**Needs:** a 64-bit PC or Mac, about 1 GB of free memory and 500 MB of disk for the local LanguageTool server. A local AI model needs about 2 to 3 GB more (a GPU helps but isn't required).
+
+
 ### Windows 10/11
 1. Unzip `Typemend-win-x64.zip` to a permanent folder.
 2. In that folder, run `powershell -ExecutionPolicy Bypass -File .\Install-LanguageTool.ps1`. It downloads LanguageTool and a private Java runtime into `%LOCALAPPDATA%\Typemend`, and needs no admin rights.
@@ -74,6 +77,10 @@ Download the latest release for your system from the [Releases page](../../relea
 
 Settings live in the tray menu, where you can pick the hotkey, the language, picky mode, the AI provider and model, and the apps where live checking stays off.
 
+**Default hotkey:** **Ctrl+Alt+G** on Windows and Linux (X11), **Control+Option+G** on a Mac. On Wayland, bind `Typemend --check` to a shortcut in your desktop settings.
+
+**Where it works:** chat apps (WhatsApp, Messenger, Slack, Discord, Telegram), browsers (Chrome, Edge, Firefox, Opera), Word, Notepad, mail apps and most other text boxes. **Where it doesn't:** password fields (skipped on purpose), terminals, and apps that hide their text from the accessibility API. There the hotkey still works on selected text.
+
 ### Turn on the AI (optional)
 
 Grammar checking works without any AI. To add AI fixes, rewrites and sentence prediction:
@@ -92,7 +99,20 @@ To use a cloud model instead, pick Claude, OpenAI, Gemini, OpenRouter or Groq an
 | "The local LanguageTool server isn't installed yet" | Run the install script from the Install section once, then restart Typemend. Keep **Start the local LanguageTool server automatically** on. |
 | The hotkey does nothing | Another app may own it. Pick a different hotkey in Settings. On Wayland, bind `Typemend --check` to a shortcut instead. |
 | Predictions are slow | Use a smaller local model, or a GPU. The first prediction after starting loads the model and takes longer. |
+| Windows SmartScreen or macOS Gatekeeper blocks it | The builds aren't signed yet. Windows: **More info > Run anyway**. Mac: right-click the app and choose **Open**. |
 | Something else | Open an [issue](../../issues) and attach `log.txt` from the settings folder. It holds lengths and counts only, never your text. |
+
+### Update or uninstall
+
+**Update:** quit Typemend from the tray, replace the app with the new release and start it again. Your settings and the LanguageTool install are kept.
+
+**Uninstall:** quit Typemend, delete the app, then delete its data folders:
+
+| System | Folders |
+|---|---|
+| Windows | `%APPDATA%\Typemend` (settings) and `%LOCALAPPDATA%\Typemend` (LanguageTool). Untick **Start Typemend when I sign in to Windows** in Settings first. |
+| macOS | `~/Library/Application Support/Typemend`, then remove Typemend from **Privacy & Security > Accessibility** |
+| Linux | `~/.config/Typemend` (settings) and `~/.local/share/Typemend` (LanguageTool) |
 
 ## Privacy
 
