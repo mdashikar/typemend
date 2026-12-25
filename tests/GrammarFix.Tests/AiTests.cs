@@ -92,3 +92,38 @@ public class ContinuationTests
     public void CleansContinuation(string typed, string raw, string expected) =>
         Assert.Equal(expected, AiPrompts.CleanContinuation(typed, raw));
 }
+
+public class OllamaNativeTests
+{
+    private sealed class Capture : HttpMessageHandler
+    {
+        public string? Url, Body;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            Url = r.RequestUri!.ToString(); Body = await r.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            { Content = new StringContent("{\"message\":{\"role\":\"assistant\",\"content\":\"link to the notes?\"}}") };
+        }
+    }
+
+    [Fact]
+    public async Task UsesNativeApiWithKeepAlive()
+    {
+        var h = new Capture();
+        var ai = new OpenAiCompatibleRewriter("http://localhost:11434/v1", "llama3.2:3b", null, h);
+        Assert.True(ai.IsOllama);
+        Assert.Equal(" link to the notes?", await ai.ContinueAsync("Can you send me the"));
+        Assert.Equal("http://localhost:11434/api/chat", h.Url);
+        Assert.Contains("\"keep_alive\":\"30m\"", h.Body);
+        Assert.Contains("\"num_predict\":24", h.Body);
+    }
+
+    [Fact]
+    public void TailKeepsEndOfLongText()
+    {
+        var t = string.Join(' ', Enumerable.Repeat("word", 200)) + " final bit";
+        var tail = AiPrompts.TailForPrediction(t);
+        Assert.True(tail.Length <= 240);
+        Assert.EndsWith("final bit", tail);
+    }
+}

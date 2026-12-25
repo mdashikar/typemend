@@ -94,8 +94,21 @@ internal sealed class TrayApp : ApplicationContext
                 $"{choice.Label} is used by another app. Pick a different hotkey in Settings.", ToolTipIcon.Warning);
     }
 
+    /// <summary>Loads a local model in the background so the first prediction isn't slow.</summary>
+    private void WarmUpAi()
+    {
+        if (!_settings.PredictText || _settings.CreateAi() is not OpenAiCompatibleRewriter { IsOllama: true } ai) return;
+        _ = Task.Run(async () =>
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { await ai.ContinueAsync("Hi, how are"); Log.Write($"ai warm-up: ms={sw.ElapsedMilliseconds}"); }
+            catch (Exception e) { Log.Write("ai warm-up failed: " + e.Message); }
+        });
+    }
+
     private void StartServer()
     {
+        WarmUpAi();
         _serverItem.Text = "LanguageTool: starting…";
         _serverStart = _settings.AutoStartLocalServer ? _host.EnsureRunningAsync(_lt) : _lt.IsAliveAsync();
         _serverStart.ContinueWith(t =>
