@@ -167,6 +167,8 @@ internal sealed class TrayApp : ApplicationContext
             var grab = await TextBridge.CopySelectionAsync(snap.Window, selectAllIfEmpty: false, selectAllFirst: true);
             if (grab is null || string.IsNullOrWhiteSpace(grab.Text)) return;
             var result = await _lt.CheckAsync(grab.Text, _settings.Language, _settings.MotherTongue, _settings.Picky, _settings.PreferredEnglish);
+            if (_settings.AiCheck == AiCheckMode.AlsoWhileTyping && _settings.CreateAi() is { } ai)
+                result = await AddAiIssues(ai, grab.Text, result, CancellationToken.None);
             var correction = Corrector.Apply(grab.Text, result.Issues);
             Log.Write($"tab-apply: app={snap.ProcessName} chars={grab.Text.Length} fixes={correction.AppliedCount}");
             if (correction.AppliedCount == 0) { TextBridge.SendKey(Keys.End); return; }
@@ -231,6 +233,16 @@ internal sealed class TrayApp : ApplicationContext
             _liveCheckedCount = result.Issues.Count;
             ShowBadge(_focus ?? snap, result.Issues.Count);
             ShowStrip(_focus ?? snap, result);
+
+            if (_settings.AiCheck == AiCheckMode.AlsoWhileTyping && _settings.CreateAi() is { } ai)
+            {
+                var merged = await AddAiIssues(ai, snap.Text, result, cts.Token);
+                if (cts.IsCancellationRequested || _focus?.ElementKey != snap.ElementKey || _focus.Text != snap.Text
+                    || _card is { IsDisposed: false } || merged.Issues.Count == result.Issues.Count) return;
+                _liveCheckedCount = merged.Issues.Count;
+                ShowBadge(_focus, merged.Issues.Count);
+                ShowStrip(_focus, merged);
+            }
             Log.Write($"live: app={snap.ProcessName} chars={snap.Text.Length} lang={result.LanguageCode} issues={result.Issues.Count}");
         }
         catch (OperationCanceledException) { }
@@ -327,6 +339,26 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
+    /// <summary>Runs the AI grammar check and merges its fixes with LanguageTool's. On failure, returns <paramref name="lt"/> itself.</summary>
+    private static async Task<CheckResult> AddAiIssues(IAiRewriter ai, string text, CheckResult lt, CancellationToken ct)
+    {
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var corrected = await ai.RewriteAsync(text, RewriteStyle.Fix, ct);
+            var aiIssues = AiGrammar.IssuesFromCorrection(text, corrected);
+            var merged = AiGrammar.Merge(lt.Issues, aiIssues);
+            Log.Write($"ai: chars={text.Length} ai_issues={aiIssues.Count} added={merged.Count - lt.Issues.Count} ms={sw.ElapsedMilliseconds}");
+            return lt with { Issues = merged };
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception e)
+        {
+            Log.Write("ai check failed: " + e.Message);
+            return lt;
+        }
+    }
+
     private static string ProcessNameOf(IntPtr hwnd)
     {
         try
@@ -339,13 +371,9 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task ShowCard(IntPtr target, string text, Point anchor)
     {
-        var key = _settings.GetClaudeKey();
+        var ai = _settings.CreateAi();
         Func<RewriteStyle, CancellationToken, Task<string>>? rewrite = null;
-        if (key is not null)
-        {
-            var rewriter = new ClaudeRewriter(key, _settings.ClaudeModel);
-            rewrite = (style, ct) => rewriter.RewriteAsync(text, style, ct);
-        }
+        if (ai is not null) rewrite = (style, ct) => ai.RewriteAsync(text, style, ct);
 
         var card = new SuggestionForm(text, anchor, rewrite);
         _card = card;
@@ -375,6 +403,16 @@ internal sealed class TrayApp : ApplicationContext
                 _settings.PreferredEnglish, card.Token);
             Log.Write($"result: lang={result.LanguageCode} issues={result.Issues.Count} ms={sw.ElapsedMilliseconds}");
             if (!card.IsDisposed) card.ShowResult(result);
+
+            // Then let the AI look for mistakes LanguageTool missed, and add them to the list.
+            if (ai is not null && _settings.AiCheck != AiCheckMode.Off && !card.IsDisposed)
+            {
+                card.SetNote("Asking the AI for more fixes…");
+                var merged = await AddAiIssues(ai, text, result, card.Token);
+                if (card.IsDisposed || !card.ShowingGrammarFixes) return;
+                if (merged.Issues.Count != result.Issues.Count) card.ShowResult(merged);
+                else card.SetNote(merged == result ? "AI check failed; see log." : "The AI found nothing more.");
+            }
         }
         catch (OperationCanceledException) { }
         catch (LanguageToolException e)

@@ -1,0 +1,80 @@
+using System.Net;
+using System.Text;
+using GrammarFix.Core;
+using Xunit;
+
+public class AiTests
+{
+    [Fact]
+    public void CorrectionBecomesIssuesThatRebuildIt()
+    {
+        var original = "i has a meeting tomorow, ami jabo na";
+        var corrected = "I have a meeting tomorrow, ami jabo na";
+        var issues = AiGrammar.IssuesFromCorrection(original, corrected);
+        Assert.Equal(3, issues.Count);
+        Assert.Equal(corrected, Corrector.Apply(original, issues).Text);
+        Assert.All(issues, i => Assert.Equal(original.Substring(i.Offset, i.Length), i.Original));
+    }
+
+    [Fact]
+    public void UnchangedOrWhitespaceOnlyGivesNoIssues()
+    {
+        Assert.Empty(AiGrammar.IssuesFromCorrection("  All good here.\n", "All good here."));
+    }
+
+    [Fact]
+    public void MergeKeepsLanguageToolAndAddsNonOverlappingAi()
+    {
+        var text = "i has a apple";
+        var lt = new[] { new Issue { Offset = 0, Length = 1, Original = "i", Suggestions = new[] { "I" } } };
+        var ai = AiGrammar.IssuesFromCorrection(text, "I have an apple");
+        var merged = AiGrammar.Merge(lt, ai);
+        Assert.Equal("I have an apple", Corrector.Apply(text, merged).Text);
+        Assert.Equal(1, merged.Count(i => i.RuleId != "AI"));
+    }
+
+    [Fact]
+    public void CleanStripsThinkingAndWrappers()
+    {
+        Assert.Equal("Hello there.", AiPrompts.Clean("<think>reasoning...</think>\n<text>\nHello there.\n</text>"));
+        Assert.Equal("Hi.", AiPrompts.Clean("```\nHi.\n```"));
+    }
+
+    private sealed class FakeServer : HttpMessageHandler
+    {
+        public string? LastBody;
+        public string? LastAuth;
+        public Uri? LastUri;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            LastUri = request.RequestUri;
+            LastAuth = request.Headers.Authorization?.ToString();
+            LastBody = await request.Content!.ReadAsStringAsync(ct);
+            var json = """{"choices":[{"message":{"role":"assistant","content":"<think>hm</think>He doesn't know."}}]}""";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    [Fact]
+    public async Task OpenAiCompatibleRequestAndResponse()
+    {
+        var fake = new FakeServer();
+        var ai = AiProviders.Create(AiProviderKind.OpenRouter, null, "some/model", "sk-test", fake)!;
+        var result = await ai.RewriteAsync("he dont know.", RewriteStyle.Fix);
+        Assert.Equal("He doesn't know.", result);
+        Assert.Equal("https://openrouter.ai/api/v1/chat/completions", fake.LastUri!.ToString());
+        Assert.Equal("Bearer sk-test", fake.LastAuth);
+        Assert.Contains("\"model\":\"some/model\"", fake.LastBody);
+        Assert.Contains("he dont know.", fake.LastBody);
+    }
+
+    [Fact]
+    public void ProvidersNeedWhatTheyNeed()
+    {
+        Assert.Null(AiProviders.Create(AiProviderKind.None, null, null, null));
+        Assert.Null(AiProviders.Create(AiProviderKind.OpenAI, null, "m", null));      // no key
+        Assert.Null(AiProviders.Create(AiProviderKind.OpenAI, null, null, "k"));      // no model
+        Assert.NotNull(AiProviders.Create(AiProviderKind.Ollama, null, null, null));  // local default model
+        Assert.IsType<ClaudeRewriter>(AiProviders.Create(AiProviderKind.Claude, null, null, "k"));
+    }
+}
