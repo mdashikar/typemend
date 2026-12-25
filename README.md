@@ -1,8 +1,38 @@
-# Typemend
+<p align="center">
+  <img src="assets/typemend.png" width="96" alt="Typemend logo">
+</p>
 
-**A free, open-source grammar checker and writing assistant that runs on your own computer.**
-It works in every app: WhatsApp, Messenger, Slack, Gmail in the browser, Word, Notepad and the rest.
-It runs on Windows, macOS and Linux.
+<h1 align="center">Typemend</h1>
+
+<p align="center">
+  <b>Free, open-source grammar fixes, sentence predictions and AI rewrites in every app.</b><br>
+  Runs on your own computer. Your text stays with you.
+</p>
+
+<p align="center">
+  <a href="https://github.com/mdashikar/typemend/actions/workflows/build.yml"><img src="https://github.com/mdashikar/typemend/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue.svg" alt="Windows, macOS, Linux">
+  <a href="../../releases"><img src="https://img.shields.io/github/v/release/mdashikar/typemend?include_prereleases&label=download" alt="Download"></a>
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" width="800" alt="Typemend fixing a typo-filled chat message with Tab, finishing a sentence, and rewriting a message to sound more polite">
+</p>
+
+<p align="center"><sub>Fix as you type, finish your sentence, rewrite in one click. <a href="docs/demo.mp4">Watch the MP4</a>.</sub></p>
+
+## Why Typemend
+
+| | |
+|---|---|
+| ✍️ **Works everywhere** | WhatsApp, Messenger, Slack, Gmail in the browser, Word, Notepad and the rest. |
+| ⌨️ **Just press Tab** | The corrected sentence shows above the box. Tab applies it, or adds the predicted words. |
+| 🔒 **Private by default** | Grammar checking runs locally with LanguageTool. The AI can be a local model too. |
+| 🧠 **Bring any AI** | Ollama, LM Studio, Claude, OpenAI, Gemini, OpenRouter, Groq, or any OpenAI-compatible server. |
+| 💸 **Free and open source** | MIT licensed, no account, no subscription. |
+
+## Features
 
 * **Grammar and spelling** from [LanguageTool](https://languagetool.org), running locally. Your text stays on your machine.
 * **Live checking:** a badge on the text box shows how many issues it found. The corrected sentence appears just above the box, and **Tab** applies it.
@@ -71,6 +101,10 @@ scripts/package-linux.sh x64                      # release builds; see also pac
 | `tests/Typemend.Tests` | xUnit tests. Set `TYPEMEND_LT_URL=http://127.0.0.1:8081` to also run them against a live LanguageTool |
 
 Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Like it?
+
+Star the repo and share the demo. It helps other people find Typemend. To re-record the demo yourself, see [docs/demo/](docs/demo/).
 
 ## License
 

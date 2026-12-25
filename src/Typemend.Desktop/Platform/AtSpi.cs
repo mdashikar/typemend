@@ -30,6 +30,7 @@ internal sealed class AtSpi : IDisposable
 
         // Newer AT-SPI only sends events that someone registered for.
         TryRegister("object:state-changed:focused");
+        TryRegister("object:text-changed");
         Wait(_bus.AddMatchAsync(
             new MatchRule { Type = MessageType.Signal, Interface = "org.a11y.atspi.Event.Object", Member = "StateChanged" },
             (m, _) =>
@@ -45,6 +46,13 @@ internal sealed class AtSpi : IDisposable
                 if (ev.detail1 == 1) _focused = new Obj(ev.sender, ev.path);
                 else if (_focused is { } f && f.Sender == ev.sender && f.Path == ev.path) _focused = null;
             }, null, null, emitOnCapturedContext: false, ObserverFlags.None).AsTask(), TimeSpan.FromSeconds(10));
+
+        // Typing in a box that already had focus when Typemend started sends no focus event, but it does send text changes.
+        Wait(_bus.AddMatchAsync(
+            new MatchRule { Type = MessageType.Signal, Interface = "org.a11y.atspi.Event.Object", Member = "TextChanged" },
+            (m, _) => new Obj(m.SenderAsString ?? "", m.PathAsString ?? ""),
+            (Exception? e, Obj o, object? _, object? _) => { if (e is null && _focused != o) _focused = o; },
+            null, null, emitOnCapturedContext: false, ObserverFlags.None).AsTask(), TimeSpan.FromSeconds(10));
     }
 
     private MessageBuffer Session(string dest, string path, string iface, string member)

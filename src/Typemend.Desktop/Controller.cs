@@ -32,6 +32,7 @@ internal sealed class Controller : IDisposable
     private bool _livePending;
     private string? _liveCheckedKey, _liveCheckedText;
     private int _liveCheckedCount;
+    private CheckResult? _liveCheckedResult;
     private CancellationTokenSource? _liveCts;
 
     public event Action<string>? StatusChanged;   // tray menu text about LanguageTool
@@ -227,6 +228,7 @@ internal sealed class Controller : IDisposable
         if (snap.ElementKey == _liveCheckedKey && snap.Text == _liveCheckedText)
         {
             ShowBadge(snap, _liveCheckedCount);
+            if (_liveCheckedResult is not null) ShowStrip(snap, _liveCheckedResult);
             return;
         }
         _liveCts?.Cancel();
@@ -238,6 +240,7 @@ internal sealed class Controller : IDisposable
             _liveCheckedKey = snap.ElementKey;
             _liveCheckedText = snap.Text;
             _liveCheckedCount = result.Issues.Count;
+            _liveCheckedResult = result;
             ShowBadge(_focus ?? snap, result.Issues.Count);
             ShowStrip(_focus ?? snap, result);
             var predictTask = OfferPrediction(snap, cts.Token);
@@ -249,6 +252,7 @@ internal sealed class Controller : IDisposable
                     && _card is not { IsClosed: false } && merged.Issues.Count != result.Issues.Count)
                 {
                     _liveCheckedCount = merged.Issues.Count;
+                    _liveCheckedResult = merged;
                     ShowBadge(_focus, merged.Issues.Count);
                     ShowStrip(_focus, merged);
                 }
@@ -292,7 +296,11 @@ internal sealed class Controller : IDisposable
 
     private void RegisterTab()
     {
-        if (!_tabRegistered && _p.SupportsGlobalHotkeys) _tabRegistered = _p.RegisterHotkey(TabHotkeyId, Mods.None, HotKey.Tab);
+        if (!_tabRegistered && _p.SupportsGlobalHotkeys)
+        {
+            _tabRegistered = _p.RegisterHotkey(TabHotkeyId, Mods.None, HotKey.Tab);
+            if (!_tabRegistered) Log.Write("tab hotkey unavailable");
+        }
     }
 
     private void HideStrip()
@@ -332,7 +340,7 @@ internal sealed class Controller : IDisposable
         _busy = true;
         try
         {
-            if (!_p.Activate(snap.Target)) return;
+            if (!_p.Activate(snap.Target)) { Log.Write($"tab: app={snap.App} couldn't switch back"); return; }
             if (prediction is not null)
             {
                 _p.Send(Shortcut.MoveToEnd);
@@ -342,7 +350,7 @@ internal sealed class Controller : IDisposable
                 return;
             }
             var grab = await _bridge.CopySelectionAsync(snap.Target, selectAllIfEmpty: false, selectAllFirst: true);
-            if (grab is null || string.IsNullOrWhiteSpace(grab.Text)) return;
+            if (grab is null || string.IsNullOrWhiteSpace(grab.Text)) { Log.Write($"tab-apply: app={snap.App} couldn't copy the text"); return; }
             var result = await _lt.CheckAsync(grab.Text, _settings.Language, _settings.MotherTongue, _settings.Picky, _settings.PreferredEnglish);
             if (_settings.AiCheck == AiCheckMode.AlsoWhileTyping && _settings.CreateAi() is { } ai)
                 result = await AddAiIssues(ai, grab.Text, result, CancellationToken.None);

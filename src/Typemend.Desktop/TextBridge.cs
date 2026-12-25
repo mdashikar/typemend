@@ -28,6 +28,7 @@ internal sealed class TextBridge
         async Task<string?> CopyOnce()
         {
             await cb.ClearAsync();
+            await Task.Delay(60); // let the clear land before the app takes the clipboard back (X11 ownership races)
             if (target is not null && !_p.IsFront(target)) return null; // focus moved: don't copy from the wrong window
             _p.Send(Shortcut.Copy);
             for (int i = 0; i < 30; i++)

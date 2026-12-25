@@ -26,6 +26,7 @@ internal sealed class TrayApp : ApplicationContext
     private bool _livePending;
     private string? _liveCheckedKey, _liveCheckedText;
     private int _liveCheckedCount;
+    private CheckResult? _liveCheckedResult;
     private CancellationTokenSource? _liveCts;
     private LanguageToolClient _lt;
     private Task<bool>? _serverStart;
@@ -283,8 +284,8 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (snap.ElementKey == _liveCheckedKey && snap.Text == _liveCheckedText)
         {
-            // Focus came back to a box we already checked: show the known result again.
             ShowBadge(snap, _liveCheckedCount);
+            if (_liveCheckedResult is not null) ShowStrip(snap, _liveCheckedResult);
             return;
         }
         _liveCts?.Cancel();
@@ -297,6 +298,7 @@ internal sealed class TrayApp : ApplicationContext
             _liveCheckedKey = snap.ElementKey;
             _liveCheckedText = snap.Text;
             _liveCheckedCount = result.Issues.Count;
+            _liveCheckedResult = result;
             ShowBadge(_focus ?? snap, result.Issues.Count);
             ShowStrip(_focus ?? snap, result);
             var predictTask = OfferPrediction(snap, cts.Token); // only shows if there are no fixes on the strip
@@ -307,6 +309,7 @@ internal sealed class TrayApp : ApplicationContext
                 if (cts.IsCancellationRequested || _focus?.ElementKey != snap.ElementKey || _focus.Text != snap.Text
                     || _card is { IsDisposed: false } || merged.Issues.Count == result.Issues.Count) return;
                 _liveCheckedCount = merged.Issues.Count;
+                _liveCheckedResult = merged;
                 ShowBadge(_focus, merged.Issues.Count);
                 ShowStrip(_focus, merged);
             }
