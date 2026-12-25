@@ -1,4 +1,4 @@
-# Contributing to Fluentype
+# Contributing to Typemend
 
 Thanks for helping! Bug reports, testing on your OS and pull requests are all welcome.
 
@@ -7,10 +7,10 @@ Please include your OS and version, the app you were typing in, and the lines fr
 The log never contains your text, but check before you paste it. Find it from the tray menu with **Open log folder**.
 
 ## Pull requests
-* Keep changes focused, and add or update tests in `tests/Fluentype.Tests` for logic in `Fluentype.Core`.
-* Run `dotnet test tests/Fluentype.Tests` before you push. CI builds Windows, macOS and Linux on every PR.
+* Keep changes focused, and add or update tests in `tests/Typemend.Tests` for logic in `Typemend.Core`.
+* Run `dotnet test tests/Typemend.Tests` before you push. CI builds Windows, macOS and Linux on every PR.
 * Never log user text. Log lengths, counts and timings only.
-* Platform code goes behind `IPlatform` (`src/Fluentype.Desktop/Platform`). Code that works on every OS goes in `Fluentype.Core`.
+* Platform code goes behind `IPlatform` (`src/Typemend.Desktop/Platform`). Code that works on every OS goes in `Typemend.Core`.
 
 ## Where help is most wanted
 * Testing the macOS build, especially the window position of the badge and strip on Retina and multi-monitor setups.

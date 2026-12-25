@@ -1,4 +1,4 @@
-# Fluentype
+# Typemend
 
 **A free, open-source grammar checker and writing assistant that runs on your own computer.**
 It works in every app: WhatsApp, Messenger, Slack, Gmail in the browser, Word, Notepad and the rest.
@@ -9,28 +9,28 @@ It runs on Windows, macOS and Linux.
 * **AI fixes, rewrites and line prediction (optional):** use a free local model ([Ollama](https://ollama.com), LM Studio) or your own API key (Claude, OpenAI, Gemini, OpenRouter, Groq, or any OpenAI-compatible server). The AI catches mistakes LanguageTool misses, rewrites text to be politer, shorter, more formal or more casual, and suggests the rest of your sentence (**Tab** accepts it).
 * **Hotkey mode:** select text anywhere, press **Ctrl+Alt+G** (**Control+Option+G** on a Mac), review the fixes and press **Enter**.
 
-> Fluentype isn't affiliated with Grammarly or LanguageTool GmbH.
+> Typemend isn't affiliated with Grammarly or LanguageTool GmbH.
 
 ## Install
 
 Download the latest release for your system from the [Releases page](../../releases).
 
 ### Windows 10/11
-1. Unzip `Fluentype-win-x64.zip` to a permanent folder.
-2. In that folder, run `powershell -ExecutionPolicy Bypass -File .\Install-LanguageTool.ps1`. It downloads LanguageTool and a private Java runtime into `%LOCALAPPDATA%\Fluentype`, and needs no admin rights.
-3. Start `Fluentype.exe`. Its icon appears in the system tray. If SmartScreen warns about the unsigned exe, click **More info**, then **Run anyway**.
+1. Unzip `Typemend-win-x64.zip` to a permanent folder.
+2. In that folder, run `powershell -ExecutionPolicy Bypass -File .\Install-LanguageTool.ps1`. It downloads LanguageTool and a private Java runtime into `%LOCALAPPDATA%\Typemend`, and needs no admin rights.
+3. Start `Typemend.exe`. Its icon appears in the system tray. If SmartScreen warns about the unsigned exe, click **More info**, then **Run anyway**.
 
 ### macOS 11 or later
-1. Unzip `Fluentype-<version>-mac-arm64.zip` (Apple silicon) or `-mac-x64.zip` (Intel) and move **Fluentype.app** to Applications.
-2. Run `"/Applications/Fluentype.app/Contents/Resources/install-languagetool.sh"` in Terminal.
-3. Open Fluentype. The app isn't notarized yet, so the first time you need to right-click it and choose **Open**.
-4. Turn on Fluentype in **System Settings > Privacy & Security > Accessibility** when it asks, then restart it. Without this it can't read or fix text in other apps.
+1. Unzip `Typemend-<version>-mac-arm64.zip` (Apple silicon) or `-mac-x64.zip` (Intel) and move **Typemend.app** to Applications.
+2. Run `"/Applications/Typemend.app/Contents/Resources/install-languagetool.sh"` in Terminal.
+3. Open Typemend. The app isn't notarized yet, so the first time you need to right-click it and choose **Open**.
+4. Turn on Typemend in **System Settings > Privacy & Security > Accessibility** when it asks, then restart it. Without this it can't read or fix text in other apps.
 
 ### Linux (X11 or Wayland)
-1. Download the AppImage, or unpack `Fluentype-<version>-linux-x64.tar.gz`.
-2. Run `./install-languagetool.sh`, which installs into `~/.local/share/Fluentype`.
-3. Start `Fluentype`. The first time, click **Turn it on** in Settings to switch on desktop accessibility, then restart the apps you write in. Live checking reads text through AT-SPI.
-4. **Wayland:** apps can't grab global keys there. Add a keyboard shortcut in your desktop settings that runs `Fluentype --check`, and install `wtype` (or `ydotool`) so Fluentype can copy and paste. On X11 everything works out of the box.
+1. Download the AppImage, or unpack `Typemend-<version>-linux-x64.tar.gz`.
+2. Run `./install-languagetool.sh`, which installs into `~/.local/share/Typemend`.
+3. Start `Typemend`. The first time, click **Turn it on** in Settings to switch on desktop accessibility, then restart the apps you write in. Live checking reads text through AT-SPI.
+4. **Wayland:** apps can't grab global keys there. Add a keyboard shortcut in your desktop settings that runs `Typemend --check`, and install `wtype` (or `ydotool`) so Typemend can copy and paste. On X11 everything works out of the box.
 
 ## Use
 
@@ -48,7 +48,7 @@ Settings live in the tray menu, where you can pick the hotkey, the language, pic
 
 * Grammar checks go to the LanguageTool server **on your computer** (`127.0.0.1:8081`).
 * The AI only sees your text if you pick an AI provider. With Ollama or LM Studio it never leaves your computer. With a cloud provider, the text you check is sent to that provider.
-* There's no keylogging. Fluentype reads the focused text box through the OS accessibility API (UI Automation and MSAA on Windows, the Accessibility API on macOS, AT-SPI on Linux), and copies and pastes through the clipboard, which it restores afterwards. It skips password fields and the apps you block.
+* There's no keylogging. Typemend reads the focused text box through the OS accessibility API (UI Automation and MSAA on Windows, the Accessibility API on macOS, AT-SPI on Linux), and copies and pastes through the clipboard, which it restores afterwards. It skips password fields and the apps you block.
 * Your API key goes in Windows DPAPI, the macOS Keychain or the Linux Secret Service.
 * The log (`log.txt` in the settings folder) records lengths and counts, never your text.
 
@@ -57,18 +57,18 @@ Settings live in the tray menu, where you can pick the hotkey, the language, pic
 You need the [.NET 8 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-dotnet test tests/Fluentype.Tests                 # unit tests
-dotnet run --project src/Fluentype.Desktop        # macOS / Linux app
-dotnet run --project src/Fluentype                # Windows app (on Windows)
+dotnet test tests/Typemend.Tests                 # unit tests
+dotnet run --project src/Typemend.Desktop        # macOS / Linux app
+dotnet run --project src/Typemend                # Windows app (on Windows)
 scripts/package-linux.sh x64                      # release builds; see also package-mac.sh, build-windows.sh
 ```
 
 | Folder | What's in it |
 |---|---|
-| `src/Fluentype.Core` | Shared logic: the LanguageTool client, merging fixes, word diff, and the AI providers and prompts |
-| `src/Fluentype` | The Windows app (WinForms, UI Automation, MSAA for WebView2/Chromium apps) |
-| `src/Fluentype.Desktop` | The macOS and Linux app (Avalonia). `Platform/` holds the per-OS layers: macOS Accessibility and Carbon hotkeys, Linux X11/XTest and AT-SPI |
-| `tests/Fluentype.Tests` | xUnit tests. Set `FLUENTYPE_LT_URL=http://127.0.0.1:8081` to also run them against a live LanguageTool |
+| `src/Typemend.Core` | Shared logic: the LanguageTool client, merging fixes, word diff, and the AI providers and prompts |
+| `src/Typemend` | The Windows app (WinForms, UI Automation, MSAA for WebView2/Chromium apps) |
+| `src/Typemend.Desktop` | The macOS and Linux app (Avalonia). `Platform/` holds the per-OS layers: macOS Accessibility and Carbon hotkeys, Linux X11/XTest and AT-SPI |
+| `tests/Typemend.Tests` | xUnit tests. Set `TYPEMEND_LT_URL=http://127.0.0.1:8081` to also run them against a live LanguageTool |
 
 Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
