@@ -87,6 +87,15 @@ public static partial class AiPrompts
 
     public static string ContinueUser(string text) => $"<typed>{text}</typed>";
 
+    /// <summary>Only the last couple of sentences matter for predicting the next words; sending less is faster.</summary>
+    public static string TailForPrediction(string text, int maxChars = 240)
+    {
+        if (text.Length <= maxChars) return text;
+        var tail = text[^maxChars..];
+        int space = tail.IndexOf(' ');
+        return space > 0 && space < 40 ? tail[(space + 1)..] : tail;
+    }
+
     /// <summary>Tidies a predicted continuation so it can be appended directly after <paramref name="typed"/>.</summary>
     public static string CleanContinuation(string typed, string raw)
     {
@@ -130,11 +139,17 @@ public sealed class OpenAiCompatibleRewriter : IAiRewriter
     private readonly HttpClient _http;
     private readonly Uri _endpoint;
     private readonly string _model;
+    private readonly Uri? _ollamaNative; // Ollama's own API: lets us keep the model loaded and cap output
+
+    /// <summary>True for a local Ollama server (port 11434).</summary>
+    public bool IsOllama => _ollamaNative is not null;
 
     public OpenAiCompatibleRewriter(string baseUrl, string model, string? apiKey, HttpMessageHandler? handler = null)
     {
         _endpoint = new Uri(baseUrl.TrimEnd('/') + "/chat/completions");
         _model = model;
+        if (_endpoint.IsLoopback && _endpoint.Port == 11434)
+            _ollamaNative = new Uri($"{_endpoint.Scheme}://{_endpoint.Authority}/api/chat");
         _http = handler is null
             ? new HttpClient(new HttpClientHandler { UseProxy = !_endpoint.IsLoopback })
             : new HttpClient(handler);
@@ -147,10 +162,11 @@ public sealed class OpenAiCompatibleRewriter : IAiRewriter
         AiPrompts.Clean(await AskAsync(AiPrompts.System, AiPrompts.User(text, style), null, ct).ConfigureAwait(false));
 
     public async Task<string> ContinueAsync(string text, CancellationToken ct = default) =>
-        AiPrompts.CleanContinuation(text, await AskAsync(AiPrompts.ContinueSystem, AiPrompts.ContinueUser(text), 40, ct).ConfigureAwait(false));
+        AiPrompts.CleanContinuation(text, await AskAsync(AiPrompts.ContinueSystem, AiPrompts.ContinueUser(AiPrompts.TailForPrediction(text)), 24, ct, predict: true).ConfigureAwait(false));
 
-    private async Task<string> AskAsync(string system, string user, int? maxTokens, CancellationToken ct)
+    private async Task<string> AskAsync(string system, string user, int? maxTokens, CancellationToken ct, bool predict = false)
     {
+        if (_ollamaNative is not null) return await AskOllamaAsync(system, user, maxTokens, predict, ct).ConfigureAwait(false);
         var payload = new Dictionary<string, object>
         {
             ["model"] = _model,
@@ -162,6 +178,7 @@ public sealed class OpenAiCompatibleRewriter : IAiRewriter
             },
         };
         if (maxTokens is { } m) payload["max_tokens"] = m;
+        if (predict) { payload["temperature"] = 0.2; payload["stop"] = new[] { "\n" }; }
         var body = JsonSerializer.Serialize(payload);
         using var resp = await _http.PostAsync(_endpoint, new StringContent(body, Encoding.UTF8, "application/json"), ct)
             .ConfigureAwait(false);
@@ -171,6 +188,32 @@ public sealed class OpenAiCompatibleRewriter : IAiRewriter
 
         using var doc = JsonDocument.Parse(json);
         return doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
+    }
+
+    private async Task<string> AskOllamaAsync(string system, string user, int? maxTokens, bool predict, CancellationToken ct)
+    {
+        var options = new Dictionary<string, object> { ["temperature"] = predict ? 0.2 : 0.1 };
+        if (maxTokens is { } m) options["num_predict"] = m;
+        if (predict) options["stop"] = new[] { "\n" };
+        var body = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["model"] = _model,
+            ["stream"] = false,
+            ["keep_alive"] = "30m",
+            ["options"] = options,
+            ["messages"] = new object[]
+            {
+                new { role = "system", content = system },
+                new { role = "user", content = user },
+            },
+        });
+        using var resp = await _http.PostAsync(_ollamaNative, new StringContent(body, Encoding.UTF8, "application/json"), ct)
+            .ConfigureAwait(false);
+        var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Ollama answered {(int)resp.StatusCode}: {(json.Length > 200 ? json[..200] : json)}");
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.GetProperty("message").GetProperty("content").GetString() ?? "";
     }
 }
 
