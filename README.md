@@ -35,6 +35,7 @@ Windows SmartScreen may warn because the exe is not signed: click **More info â†
 | You do | What happens |
 |---|---|
 | Type in a chat box and pause | After about a second the badge shows the issue count; click it for the fixes |
+| A suggestion strip appears above the box | It shows your message with the fixes in green. Press **Tab** to apply them all (0.7) |
 | Select text, press **Ctrl+Alt+G** | Card shows the text with changes marked (red = removed, green = added) and one line per issue |
 | Nothing selected, press **Ctrl+Alt+G** | It checks the whole text box you are typing in (turn this off in Settings) |
 | Untick an issue, or pick another suggestion | The preview updates |
@@ -58,6 +59,8 @@ key and model, and **Start with Windows**.
   editable text box (not a password field, not an app on the "never live-check" list), it reads that box's
   text and checks it about 800 ms after you stop typing. Clicking the badge selects the box's text (Ctrl+A)
   and copies it the same way as the hotkey, so Replace swaps the whole message.
+* **Tab to apply:** Tab is registered as a hotkey only while the suggestion strip is showing, and released as
+  soon as you type again or leave the box. Pressing it selects the box's text, re-checks it and pastes the fixed version.
 * **Checking:** `POST http://127.0.0.1:8081/v2/check` to the local LanguageTool server, which only listens on
   this PC. GrammarFix starts it when it launches and stops it when you quit.
 * **Rewrites (optional):** only when you click Rewrite, only the selected text, to the Claude API
