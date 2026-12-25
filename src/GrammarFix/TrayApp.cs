@@ -20,6 +20,7 @@ internal sealed class TrayApp : ApplicationContext
     private DateTime _focusChanged;
     private bool _livePending;
     private string? _liveCheckedKey, _liveCheckedText;
+    private int _liveCheckedCount;
     private CancellationTokenSource? _liveCts;
     private LanguageToolClient _lt;
     private Task<bool>? _serverStart;
@@ -148,7 +149,12 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task RunLiveCheck(FocusSnapshot snap)
     {
-        if (snap.ElementKey == _liveCheckedKey && snap.Text == _liveCheckedText) return;
+        if (snap.ElementKey == _liveCheckedKey && snap.Text == _liveCheckedText)
+        {
+            // Focus came back to a box we already checked: show the known result again.
+            ShowBadge(snap, _liveCheckedCount);
+            return;
+        }
         _liveCts?.Cancel();
         var cts = _liveCts = new CancellationTokenSource();
         try
@@ -158,12 +164,8 @@ internal sealed class TrayApp : ApplicationContext
             if (cts.IsCancellationRequested || _focus?.ElementKey != snap.ElementKey || _card is { IsDisposed: false }) return;
             _liveCheckedKey = snap.ElementKey;
             _liveCheckedText = snap.Text;
-            _badge.SetState(result.Issues.Count, checking: false);
-            var box = (_focus ?? snap).Bounds;
-            if (box.IsEmpty && Native.CaretScreenPos(snap.Window) is { } caret)
-                box = new Rectangle(caret.X, caret.Y - 20, 60, 24);
-            _badge.PlaceAt(box);
-            if (!box.IsEmpty && !_badge.Visible) _badge.Show();
+            _liveCheckedCount = result.Issues.Count;
+            ShowBadge(_focus ?? snap, result.Issues.Count);
             Log.Write($"live: app={snap.ProcessName} chars={snap.Text.Length} lang={result.LanguageCode} issues={result.Issues.Count}");
         }
         catch (OperationCanceledException) { }
@@ -172,6 +174,16 @@ internal sealed class TrayApp : ApplicationContext
             Log.Write("live check failed: " + e.Message);
             HideBadge();
         }
+    }
+
+    private void ShowBadge(FocusSnapshot snap, int count)
+    {
+        _badge.SetState(count, checking: false);
+        var box = snap.Bounds;
+        if (box.IsEmpty && Native.CaretScreenPos(snap.Window) is { } caret)
+            box = new Rectangle(caret.X, caret.Y - 20, 60, 24);
+        _badge.PlaceAt(box);
+        if (!box.IsEmpty && !_badge.Visible) _badge.Show();
     }
 
     private async void OnBadgeClicked()

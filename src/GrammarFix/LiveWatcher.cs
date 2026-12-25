@@ -76,6 +76,15 @@ internal sealed class LiveWatcher : IDisposable
         if (el is null) return null;
         var cur = el.Current;
         if (cur.ProcessId == _ownPid) return null;
+
+        // WebView2 apps (WhatsApp desktop) and browsers sometimes report their host Pane as focused
+        // instead of the message box inside it. Look inside for the element that really has keyboard focus.
+        if (cur.ControlType == ControlType.Pane && Browsers.Contains(ProcessName(cur.ProcessId))
+            && FindFocusedInside(el) is { } inner)
+        {
+            el = inner;
+            cur = el.Current;
+        }
         var key = $"{cur.ProcessId}:{string.Join('.', el.GetRuntimeId())}";
         var name = ProcessName(cur.ProcessId);
         var type = cur.ControlType;
@@ -125,6 +134,29 @@ internal sealed class LiveWatcher : IDisposable
             : new Rectangle((int)r.Left, (int)r.Top, (int)r.Width, (int)r.Height);
         Note(key, name, typeName, $"watch (value={hasValue}, text={hasText}, bounds={(bounds.IsEmpty ? "none" : "ok")})");
         return new FocusSnapshot(Native.GetForegroundWindow(), cur.ProcessId, name, text, bounds, key);
+    }
+
+    private readonly Dictionary<string, DateTime> _paneSearched = new();
+
+    private AutomationElement? FindFocusedInside(AutomationElement pane)
+    {
+        // Searching a whole web page is slow, so do it at most once every 2 seconds per pane.
+        var paneKey = string.Join('.', pane.GetRuntimeId());
+        if (_paneSearched.TryGetValue(paneKey, out var last) && DateTime.UtcNow - last < TimeSpan.FromSeconds(2))
+            return null;
+        _paneSearched[paneKey] = DateTime.UtcNow;
+        if (_paneSearched.Count > 50) _paneSearched.Clear();
+        try
+        {
+            return pane.FindFirst(TreeScope.Descendants,
+                new AndCondition(
+                    new PropertyCondition(AutomationElement.HasKeyboardFocusProperty, true),
+                    new OrCondition(
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document),
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Group))));
+        }
+        catch { return null; }
     }
 
     private static bool IsEditableText(TextPattern tp)
