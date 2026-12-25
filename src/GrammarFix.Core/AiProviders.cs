@@ -79,7 +79,9 @@ public static partial class AiPrompts
     public const string ContinueSystem =
         "You are the autocomplete in a desktop writing assistant, like a phone keyboard's next-words suggestion. " +
         "Given the start of a message the user is typing, predict the words they will most likely type next, " +
-        "in the same language, tone and style. Suggest at most 8 words, ending at a natural break. " +
+        "in the same language, tone and style. Complete the current sentence: suggest 3 to 8 words, ending at a natural break " +
+        "(usually the end of the sentence, with its punctuation). " +
+        "Example: for 'Can you send me the' reply 'link to the meeting notes?'. For 'I will be late because' reply 'the traffic is really bad today.' " +
         "Reply with only the words to append (no quotes, no explanation, do not repeat the given text). " +
         "If the message already looks finished, reply with nothing.";
 
@@ -98,6 +100,7 @@ public static partial class AiPrompts
         if (s.Length == 0) return "";
         var words = s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length > 10) s = string.Join(' ', words.Take(10));
+        if (words.Length < 2) return ""; // a single word isn't worth a Tab
         bool needsSpace = typed.Length > 0 && !char.IsWhiteSpace(typed[^1]) && !".,!?;:)".Contains(s[0]);
         return (needsSpace ? " " : "") + s;
     }
