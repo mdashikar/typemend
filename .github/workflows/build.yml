@@ -1,0 +1,82 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - run: dotnet test tests/Fluentype.Tests -c Release
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: Publish
+        shell: pwsh
+        run: |
+          dotnet publish src/Fluentype -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist/Fluentype
+          Copy-Item scripts/Install-LanguageTool.ps1, README.md, LICENSE dist/Fluentype/
+          Compress-Archive -Path dist/Fluentype -DestinationPath dist/Fluentype-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/Fluentype-win-x64.zip }
+
+  linux:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: Get appimagetool
+        run: |
+          sudo apt-get update && sudo apt-get install -y libfuse2
+          curl -fL -o /usr/local/bin/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /usr/local/bin/appimagetool
+      - run: scripts/package-linux.sh x64
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "dist/*.tar.gz\ndist/*.AppImage" }
+
+  mac:
+    needs: test
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - run: scripts/package-mac.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "mac-${{ matrix.arch }}", path: "dist/*.zip" }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

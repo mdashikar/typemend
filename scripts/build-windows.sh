@@ -2,7 +2,7 @@
 # Builds dist/Fluentype-win-x64.zip. Works on Windows (Git Bash) or Linux with the .NET 8 SDK
 # (on Linux the SDK must include Microsoft.NET.Sdk.WindowsDesktop, as Microsoft's own builds do).
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 rm -rf dist && mkdir -p dist/Fluentype
 dotnet test tests/Fluentype.Tests -c Release
 dotnet publish src/Fluentype -c Release -r win-x64 --self-contained true \
