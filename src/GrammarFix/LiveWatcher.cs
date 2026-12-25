@@ -40,7 +40,14 @@ internal sealed class LiveWatcher : IDisposable
             FocusSnapshot? snap = null;
             if (Enabled)
             {
-                try { snap = Read(); }
+                try
+                {
+                    _browserHostFocused = false;
+                    snap = Read();
+                    // WhatsApp desktop and some Chromium pages show nothing to UI Automation.
+                    // Grammarly-style fallback: ask MSAA for the object behind the last focus event.
+                    if (snap is null && _browserHostFocused) snap = _msaa.Read(_ownPid);
+                }
                 catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException
                                               or System.Runtime.InteropServices.COMException or TimeoutException)
                 {
@@ -70,12 +77,16 @@ internal sealed class LiveWatcher : IDisposable
         Log.Write($"focus: app={app} type={type} -> {decision}");
     }
 
+    private bool _browserHostFocused;
+    private readonly MsaaFocus _msaa = new();
+
     private FocusSnapshot? Read()
     {
         var el = AutomationElement.FocusedElement;
         if (el is null) return null;
         var cur = el.Current;
         if (cur.ProcessId == _ownPid) return null;
+        _browserHostFocused = Browsers.Contains(ProcessName(cur.ProcessId));
 
         // WebView2 apps (WhatsApp desktop) and browsers sometimes report their host Pane as focused
         // instead of the message box inside it. Look inside for the element that really has keyboard focus.
@@ -177,5 +188,9 @@ internal sealed class LiveWatcher : IDisposable
         return _processNames[pid] = n;
     }
 
-    public void Dispose() => _stop = true;
+    public void Dispose()
+    {
+        _stop = true;
+        _msaa.Dispose();
+    }
 }

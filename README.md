@@ -78,7 +78,9 @@ key and model, and **Start with Windows**.
   and if an unsupported code is set it is now ignored instead of breaking every check (0.1 bug).
 * Language auto-detect is unreliable on short chat messages, so unless a message is long and clearly in
   another language, GrammarFix checks it as English (the variant set in Settings). (0.3)
-* Live checking needs the app to expose its text box to UI Automation. WhatsApp desktop, Chrome, Edge and Opera do, including rich editors such as Gmail compose and Messenger (0.4).
+* WhatsApp desktop hides its message box from UI Automation, so since 0.6 GrammarFix also listens for
+  focus events and asks the older MSAA interface about the focused box (the same route Grammarly uses).
+* Live checking needs the app to expose its text box to UI Automation or MSAA. WhatsApp desktop, Chrome, Edge and Opera do, including rich editors such as Gmail compose and Messenger (0.4).
   Where it doesn't, the hotkey still works.
 
 ## Build from source
