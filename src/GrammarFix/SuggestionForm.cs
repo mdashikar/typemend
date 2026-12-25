@@ -118,7 +118,7 @@ internal sealed class SuggestionForm : Form
         var tip = new ToolTip();
         tip.SetToolTip(_replace, "Put the corrected text back into the app (Enter)");
         tip.SetToolTip(_copy, "Copy the corrected text to the clipboard");
-        tip.SetToolTip(_rewriteButton, "Send this text to Claude for a rewrite");
+        tip.SetToolTip(_rewriteButton, "Rewrite this text with your AI provider");
 
         SetBusy("Checking…");
         PlaceNear(anchor);
@@ -192,6 +192,15 @@ internal sealed class SuggestionForm : Form
         SetReady();
         if (n == 0) _status.Text = "No grammar or spelling problems.";
     }
+
+    /// <summary>Small grey status text in the footer (e.g. "Asking the AI…").</summary>
+    public void SetNote(string text)
+    {
+        if (!IsDisposed) _status.Text = text;
+    }
+
+    /// <summary>True while the user hasn't switched to an AI rewrite (so a late AI grammar result may update the list).</summary>
+    public bool ShowingGrammarFixes => _rewritten is null;
 
     public void ShowError(string message, bool offerSettings)
     {
@@ -330,7 +339,7 @@ internal sealed class SuggestionForm : Form
         {
             _rewriteMenuOpen = true;
             var answer = MessageBox.Show(this,
-                "Rewrites use Claude and need an API key. Only the selected text is sent, and only when you click Rewrite.\n\nOpen settings to add a key?",
+                "Rewrites need an AI provider: a free local model (Ollama, LM Studio) or an API key for Claude, OpenAI, Gemini and others.\n\nOpen settings to choose one?",
                 "GrammarFix", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
             _rewriteMenuOpen = false;
             if (answer == DialogResult.Yes) { SettingsRequested?.Invoke(); CloseCard(); }
@@ -339,7 +348,7 @@ internal sealed class SuggestionForm : Form
 
         var menu = new ContextMenuStrip();
         void Add(string text, RewriteStyle style) => menu.Items.Add(text, null, async (_, _) => await RunRewrite(style));
-        Add("Fix grammar (AI)", RewriteStyle.Fix);
+        Add("Fix grammar (AI rewrite)", RewriteStyle.Fix);
         Add("More polite", RewriteStyle.Polite);
         Add("Shorter", RewriteStyle.Shorter);
         Add("More formal", RewriteStyle.Formal);
@@ -356,7 +365,7 @@ internal sealed class SuggestionForm : Form
 
     private async Task RunRewrite(RewriteStyle style)
     {
-        SetBusy("Rewriting with Claude…");
+        SetBusy("Rewriting with AI…");
         try
         {
             var text = await _rewrite!(style, _cts.Token);
@@ -365,7 +374,7 @@ internal sealed class SuggestionForm : Form
             _issuesPanel.Controls.Clear();
             _issuesPanel.Controls.Add(new Label
             {
-                Text = $"Rewritten by Claude ({style}). Press Replace to use it, or pick “Back to grammar fixes” from the Rewrite menu.",
+                Text = $"Rewritten by AI ({style}). Press Replace to use it, or pick “Back to grammar fixes” from the Rewrite menu.",
                 AutoSize = true, ForeColor = Muted, MaximumSize = new Size(_issuesPanel.ClientSize.Width - 20, 0),
             });
             _title.Text = "AI rewrite";

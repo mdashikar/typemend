@@ -41,7 +41,7 @@ Windows SmartScreen may warn because the exe is not signed: click **More info �
 | Untick an issue, or pick another suggestion | The preview updates |
 | **Enter** / **Replace** | Corrected text replaces your selection in the original app |
 | **Copy** | Corrected text goes to the clipboard |
-| **Rewrite ▾** | Claude rewrites it: fix, more polite, shorter, more formal, more casual |
+| **Rewrite ▾** | Your AI provider rewrites it: fix, more polite, shorter, more formal, more casual |
 | **Esc** or click elsewhere | Close without changes (Ctrl+Z in the app also undoes a Replace) |
 
 Right-click the tray icon for **Settings**, **Pause** and **Quit**. In Settings you can change the hotkey,
@@ -63,8 +63,15 @@ key and model, and **Start with Windows**.
   soon as you type again or leave the box. Pressing it selects the box's text, re-checks it and pastes the fixed version.
 * **Checking:** `POST http://127.0.0.1:8081/v2/check` to the local LanguageTool server, which only listens on
   this PC. GrammarFix starts it when it launches and stops it when you quit.
-* **Rewrites (optional):** only when you click Rewrite, only the selected text, to the Claude API
-  (`claude-haiku-5-5` by default). The API key is stored encrypted with Windows DPAPI for your account.
+* **AI (optional, 0.8):** pick a provider in Settings: a free local model through **Ollama** or **LM Studio**
+  (nothing leaves the PC), or an API key for **Claude**, **OpenAI**, **Google Gemini**, **OpenRouter**, **Groq**
+  or any other OpenAI-compatible server. The AI is used for:
+  * **AI grammar check:** after LanguageTool, the AI corrects the text too, and any extra fixes it finds are added
+    to the list (marked "AI suggestion"). Choose when: off, only in the card (default), or also while typing
+    (badge and Tab strip; with a cloud provider this sends your text each time you pause).
+  * **Rewrite** (polite, shorter, formal, casual).
+  Chat subscriptions such as Claude Pro or ChatGPT Plus don't include API access; cloud providers need an API key.
+  The key is stored encrypted with Windows DPAPI for your account. Use **Test** in Settings to check it works.
 * **Files:** settings and `log.txt` in `%APPDATA%\GrammarFix`; LanguageTool and Java in `%LOCALAPPDATA%\GrammarFix`.
 
 ## Known limits (MVP)
@@ -91,7 +98,7 @@ key and model, and **Start with Windows**.
 Needs the .NET 8 SDK. On Windows: `dotnet publish src/GrammarFix -c Release -r win-x64` or run `./build.sh` in Git Bash.
 
 ```
-src/GrammarFix.Core   platform-neutral: LanguageTool client, applying fixes, word diff, Claude rewrite
+src/GrammarFix.Core   platform-neutral: LanguageTool client, applying fixes, word diff, AI providers (Claude SDK, OpenAI-compatible)
 src/GrammarFix        Windows tray app: hotkey, live badge (UI Automation), clipboard bridge, suggestion card, settings
 tests/                unit tests; set GRAMMARFIX_LT_URL=http://127.0.0.1:8081 to also run live LanguageTool tests
 scripts/              Install-LanguageTool.ps1

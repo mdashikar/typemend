@@ -27,7 +27,12 @@ internal sealed class AppSettings
     public string[] BlockedAppList() =>
         BlockedApps.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(a => a.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? a[..^4] : a).ToArray();
-    public string ClaudeModel { get; set; } = ClaudeRewriter.DefaultModel;
+    public string ClaudeModel { get; set; } = ClaudeRewriter.DefaultModel; // 0.1 to 0.7; migrated to Ai*
+    public AiProviderKind AiProvider { get; set; } = AiProviderKind.None;
+    public string AiBaseUrl { get; set; } = "";
+    public string AiModel { get; set; } = "";
+    /// <summary>When the AI also checks grammar: Off, only in the card (hotkey / badge click), or also while typing.</summary>
+    public AiCheckMode AiCheck { get; set; } = AiCheckMode.CardOnly;
     /// <summary>Claude API key, encrypted with Windows DPAPI for the current user.</summary>
     public string? ClaudeKeyProtected { get; set; }
 
@@ -41,7 +46,11 @@ internal sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            {
+                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+                loaded.Migrate();
+                return loaded;
+            }
         }
         catch (Exception e) { Log.Write("settings load failed: " + e.Message); }
         return new AppSettings();
@@ -53,6 +62,20 @@ internal sealed class AppSettings
         File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
     }
 
+    public IAiRewriter? CreateAi() =>
+        AiProviders.Create(AiProvider, AiBaseUrl, AiModel, GetClaudeKey());
+
+    /// <summary>Older settings only had a Claude key: switch them to the Claude provider.</summary>
+    public void Migrate()
+    {
+        if (AiProvider == AiProviderKind.None && !string.IsNullOrEmpty(ClaudeKeyProtected))
+        {
+            AiProvider = AiProviderKind.Claude;
+            AiModel = ClaudeModel;
+        }
+    }
+
+    /// <summary>The AI provider's API key (any provider), encrypted with DPAPI.</summary>
     public string? GetClaudeKey()
     {
         if (string.IsNullOrEmpty(ClaudeKeyProtected)) return null;
@@ -88,6 +111,8 @@ internal sealed class AppSettings
         }
     }
 }
+
+internal enum AiCheckMode { Off, CardOnly, AlsoWhileTyping }
 
 internal sealed record HotkeyChoice(string Label, uint Modifiers, Keys Key)
 {
