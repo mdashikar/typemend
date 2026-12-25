@@ -74,6 +74,26 @@ Download the latest release for your system from the [Releases page](../../relea
 
 Settings live in the tray menu, where you can pick the hotkey, the language, picky mode, the AI provider and model, and the apps where live checking stays off.
 
+### Turn on the AI (optional)
+
+Grammar checking works without any AI. To add AI fixes, rewrites and sentence prediction:
+
+1. **Free and local:** install [Ollama](https://ollama.com), then run `ollama pull llama3.2:3b` (about 2 GB; any model works, and a GPU makes it faster).
+2. Open **Settings** from the tray menu, pick **Ollama (local, free)** as the AI provider and click **Test AI**.
+3. Tick **Predict the rest of my sentence** if you want predictions, then click **Save**.
+
+To use a cloud model instead, pick Claude, OpenAI, Gemini, OpenRouter or Groq and paste an API key. Chat subscriptions such as Claude Pro or ChatGPT Plus don't include API access.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| No badge or strip appears | Check that **Check while I type** is on in Settings and the app isn't in the blocked list. On macOS, allow Accessibility; on Linux, click **Turn it on** in Settings and restart the app you type in. |
+| "The local LanguageTool server isn't installed yet" | Run the install script from the Install section once, then restart Typemend. Keep **Start the local LanguageTool server automatically** on. |
+| The hotkey does nothing | Another app may own it. Pick a different hotkey in Settings. On Wayland, bind `Typemend --check` to a shortcut instead. |
+| Predictions are slow | Use a smaller local model, or a GPU. The first prediction after starting loads the model and takes longer. |
+| Something else | Open an [issue](../../issues) and attach `log.txt` from the settings folder. It holds lengths and counts only, never your text. |
+
 ## Privacy
 
 * Grammar checks go to the LanguageTool server **on your computer** (`127.0.0.1:8081`).
