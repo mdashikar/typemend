@@ -84,8 +84,9 @@ public class ContinuationTests
     [Theory]
     [InlineData("I will send you the", "file tomorrow morning.", " file tomorrow morning.")]
     [InlineData("I will send you the ", "file tomorrow.", "file tomorrow.")]
-    [InlineData("see you at the", "at the station", " station")]
-    [InlineData("Thanks a lot", "\"!\"", "!")]
+    [InlineData("see you at the", "at the train station", " train station")]
+    [InlineData("Thanks a lot", "\"for everything!\"", " for everything!")]
+    [InlineData("send me the link", "to", "")]
     [InlineData("All done.", "", "")]
     [InlineData("ok", "<think>x</think>sounds good\nmore", " sounds good")]
     public void CleansContinuation(string typed, string raw, string expected) =>
