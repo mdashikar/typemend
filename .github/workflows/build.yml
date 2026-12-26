@@ -59,9 +59,10 @@ jobs:
 
   mac:
     needs: test
-    # One macOS runner builds both Apple silicon and Intel: hosted macOS runners are scarce, and two
-    # parallel jobs meant one of them often got cancelled while waiting for a machine.
-    runs-on: macos-latest
+    # Runs on an Intel Mac and cross-builds the Apple-silicon version too. GitHub's Apple-silicon
+    # runners are often all busy: jobs waiting for one get cancelled after about 15 minutes, which
+    # turned whole runs red although nothing was broken. The Intel pool doesn't have that problem.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -74,31 +75,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: "dist/*.zip" }
 
-  # GitHub sometimes has no Apple-silicon Mac free and cancels the job above after about 15 minutes
-  # ("The job was not acquired by Runner of type hosted"). Then build on an Intel Mac instead,
-  # which comes from a separate pool. It cross-builds the Apple-silicon version too.
-  mac-fallback:
-    needs: mac
-    if: ${{ always() && needs.mac.result != 'success' && needs.mac.result != 'skipped' }}
-    runs-on: macos-15-intel
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 8.0.x }
-      - run: scripts/package-mac.sh arm64
-      - run: scripts/package-mac.sh x64
-      - name: First run works without a terminal (real downloads)
-        run: scripts/smoke-first-run.sh "dist/mac-$(uname -m | sed 's/x86_64/x64/')/Typemend.app/Contents/MacOS/Typemend"
-      - uses: actions/upload-artifact@v4
-        with: { name: mac-fallback, path: "dist/*.zip" }
-
   release:
-    needs: [windows, linux, mac, mac-fallback]
-    if: >-
-      ${{ always() && startsWith(github.ref, 'refs/tags/v')
-          && needs.windows.result == 'success' && needs.linux.result == 'success'
-          && (needs.mac.result == 'success' || needs.mac-fallback.result == 'success') }}
+    needs: [windows, linux, mac]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+- Builds: the Mac versions are built on an Intel Mac runner, so runs no longer show as failed when GitHub has no Apple-silicon Mac free.
+
 ## [0.10.1] - 2026-12-26
 
 ### Changed
