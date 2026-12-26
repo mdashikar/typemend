@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
+
+## [0.10.0] - 2026-12-26
+
+First open-source release.
+
+### Added
+- macOS and Linux app (Avalonia), alongside the Windows app. Linux works on X11 and, with a `Typemend --check` shortcut, on Wayland.
+- Live checking: an issue badge on the text box and the corrected sentence just above it. **Tab** applies it.
+- Sentence prediction from an AI model. **Tab** accepts it.
+- AI grammar fixes and rewrites (politer, shorter, more formal, more casual) with Ollama, LM Studio, Claude, OpenAI, Gemini, OpenRouter, Groq or any OpenAI-compatible server.
+- Hotkey mode: select text, press **Ctrl+Alt+G** (**Control+Option+G** on a Mac), review and replace.
+- Builds for Windows, macOS (Apple silicon and Intel) and Linux (tar.gz and AppImage) on GitHub Actions.
+
+### Changed
+- Renamed from GrammarFix. Settings, the LanguageTool install and the startup entry move over automatically on Windows.
+
+### Fixed
+- When the AI and LanguageTool fix neighbouring words, the AI's fix wins, so fixes no longer clash.
+- Markup from small AI models no longer leaks into suggestions.
+- Tab now works in a text box that already had focus when Typemend started (Linux).
+
+[0.10.0]: https://github.com/mdashikar/typemend/releases/tag/v0.10.0

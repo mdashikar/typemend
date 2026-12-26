@@ -1,0 +1,40 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the report! Please don't paste private text. The log never contains what you typed.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows 11, Windows 10, macOS (Apple silicon), macOS (Intel), Linux X11, Linux Wayland]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Typemend version
+      placeholder: "0.10.0"
+    validations: { required: true }
+  - type: input
+    id: app
+    attributes:
+      label: App you were typing in
+      placeholder: WhatsApp desktop, Chrome, Word...
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Type ...\n2. Press Tab\n3. ..."
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines from log.txt
+      description: Tray menu > Open log folder. Paste the lines around the problem.
+      render: text

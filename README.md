@@ -20,6 +20,16 @@
   <img src="docs/demo.gif" width="800" alt="Typemend fixing a typo-filled chat message with Tab, finishing a sentence, and rewriting a message to sound more polite">
 </p>
 
+<p align="center">
+  <a href="../../releases/latest"><b>Download</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="#use">How to use</a> ·
+  <a href="#turn-on-the-ai-optional">AI setup</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
 <p align="center"><sub>Fix as you type, finish your sentence, rewrite in one click. <a href="docs/demo.mp4">Watch the MP4</a>.</sub></p>
 
 ## Why Typemend
@@ -47,23 +57,34 @@ Download the latest release for your system from the [Releases page](../../relea
 
 **Needs:** a 64-bit PC or Mac, about 1 GB of free memory and 500 MB of disk for the local LanguageTool server. A local AI model needs about 2 to 3 GB more (a GPU helps but isn't required).
 
+<details open>
+<summary><b>Windows 10 / 11</b></summary>
 
-### Windows 10/11
 1. Unzip `Typemend-win-x64.zip` to a permanent folder.
 2. In that folder, run `powershell -ExecutionPolicy Bypass -File .\Install-LanguageTool.ps1`. It downloads LanguageTool and a private Java runtime into `%LOCALAPPDATA%\Typemend`, and needs no admin rights.
 3. Start `Typemend.exe`. Its icon appears in the system tray. If SmartScreen warns about the unsigned exe, click **More info**, then **Run anyway**.
 
-### macOS 11 or later
+</details>
+
+<details>
+<summary><b>macOS 11 or later</b></summary>
+
 1. Unzip `Typemend-<version>-mac-arm64.zip` (Apple silicon) or `-mac-x64.zip` (Intel) and move **Typemend.app** to Applications.
 2. Run `"/Applications/Typemend.app/Contents/Resources/install-languagetool.sh"` in Terminal.
 3. Open Typemend. The app isn't notarized yet, so the first time you need to right-click it and choose **Open**.
 4. Turn on Typemend in **System Settings > Privacy & Security > Accessibility** when it asks, then restart it. Without this it can't read or fix text in other apps.
 
-### Linux (X11 or Wayland)
+</details>
+
+<details>
+<summary><b>Linux (X11 or Wayland)</b></summary>
+
 1. Download the AppImage, or unpack `Typemend-<version>-linux-x64.tar.gz`.
 2. Run `./install-languagetool.sh`, which installs into `~/.local/share/Typemend`.
 3. Start `Typemend`. The first time, click **Turn it on** in Settings to switch on desktop accessibility, then restart the apps you write in. Live checking reads text through AT-SPI.
 4. **Wayland:** apps can't grab global keys there. Add a keyboard shortcut in your desktop settings that runs `Typemend --check`, and install `wtype` (or `ydotool`) so Typemend can copy and paste. On X11 everything works out of the box.
+
+</details>
 
 ## Use
 
@@ -102,7 +123,9 @@ To use a cloud model instead, pick Claude, OpenAI, Gemini, OpenRouter or Groq an
 | Windows SmartScreen or macOS Gatekeeper blocks it | The builds aren't signed yet. Windows: **More info > Run anyway**. Mac: right-click the app and choose **Open**. |
 | Something else | Open an [issue](../../issues) and attach `log.txt` from the settings folder. It holds lengths and counts only, never your text. |
 
-### Update or uninstall
+<details>
+<summary><b>Update or uninstall</b></summary>
+
 
 **Update:** quit Typemend from the tray, replace the app with the new release and start it again. Your settings and the LanguageTool install are kept.
 
@@ -113,6 +136,8 @@ To use a cloud model instead, pick Claude, OpenAI, Gemini, OpenRouter or Groq an
 | Windows | `%APPDATA%\Typemend` (settings) and `%LOCALAPPDATA%\Typemend` (LanguageTool). Untick **Start Typemend when I sign in to Windows** in Settings first. |
 | macOS | `~/Library/Application Support/Typemend`, then remove Typemend from **Privacy & Security > Accessibility** |
 | Linux | `~/.config/Typemend` (settings) and `~/.local/share/Typemend` (LanguageTool) |
+
+</details>
 
 ## Privacy
 
@@ -133,6 +158,9 @@ dotnet run --project src/Typemend                # Windows app (on Windows)
 scripts/package-linux.sh x64                      # release builds; see also package-mac.sh, build-windows.sh
 ```
 
+<details>
+<summary><b>Project layout</b></summary>
+
 | Folder | What's in it |
 |---|---|
 | `src/Typemend.Core` | Shared logic: the LanguageTool client, merging fixes, word diff, and the AI providers and prompts |
@@ -140,11 +168,27 @@ scripts/package-linux.sh x64                      # release builds; see also pac
 | `src/Typemend.Desktop` | The macOS and Linux app (Avalonia). `Platform/` holds the per-OS layers: macOS Accessibility and Carbon hotkeys, Linux X11/XTest and AT-SPI |
 | `tests/Typemend.Tests` | xUnit tests. Set `TYPEMEND_LT_URL=http://127.0.0.1:8081` to also run them against a live LanguageTool |
 
-Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+</details>
 
-## Like it?
+## Roadmap
 
-Star the repo and share the demo. It helps other people find Typemend. To re-record the demo yourself, see [docs/demo/](docs/demo/).
+- [ ] Signed Windows builds and a notarized Mac app, so no security warnings on first start
+- [ ] Underlines under the exact words in the text box
+- [ ] Wayland global shortcut through the desktop portal
+- [ ] More languages in the interface
+- [ ] One shared interface for Windows, macOS and Linux
+
+Ideas are welcome as [issues](../../issues/new/choose).
+
+## Contributing
+
+Bug reports, testing on your system and pull requests are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and look for issues labelled [good first issue](../../labels/good%20first%20issue). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Found a security problem? See [SECURITY.md](SECURITY.md).
+
+If Typemend helps you, a ⭐ helps other people find it. To re-record the demo, see [docs/demo/](docs/demo/).
+
+## Built with
+
+[LanguageTool](https://languagetool.org) for grammar checking, [Avalonia](https://avaloniaui.net) for the macOS and Linux interface, [Tmds.DBus](https://github.com/tmds/Tmds.DBus) for Linux accessibility, and [Ollama](https://ollama.com) or any OpenAI-compatible server for the optional AI.
 
 ## License
 
