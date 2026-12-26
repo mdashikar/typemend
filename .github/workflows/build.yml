@@ -70,9 +70,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: "dist/*.zip" }
 
+  # GitHub sometimes has no Apple-silicon Mac free and cancels the job above after about 15 minutes
+  # ("The job was not acquired by Runner of type hosted"). Then build on an Intel Mac instead,
+  # which comes from a separate pool. It cross-builds the Apple-silicon version too.
+  mac-fallback:
+    needs: mac
+    if: ${{ always() && needs.mac.result != 'success' && needs.mac.result != 'skipped' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - run: scripts/package-mac.sh arm64
+      - run: scripts/package-mac.sh x64
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-fallback, path: "dist/*.zip" }
+
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, mac]
+    needs: [windows, linux, mac, mac-fallback]
+    if: >-
+      ${{ always() && startsWith(github.ref, 'refs/tags/v')
+          && needs.windows.result == 'success' && needs.linux.result == 'success'
+          && (needs.mac.result == 'success' || needs.mac-fallback.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
