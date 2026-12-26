@@ -145,11 +145,17 @@ internal sealed class CardWindow : Window
 
     public bool ShowingGrammarFixes => _rewritten is null;
 
-    public void ShowError(string message, bool offerSettings)
+    public void ShowError(string message, bool offerSettings, string? actionLabel = null, Action? action = null)
     {
         _title.Text = "Couldn't check the text";
         _issues.Children.Clear();
         _issues.Children.Add(new TextBlock { Text = message, Foreground = Look.Error, TextWrapping = TextWrapping.Wrap });
+        if (actionLabel is not null && action is not null)
+        {
+            var button = new Button { Content = actionLabel, Background = Look.Accent, Foreground = Brushes.White, Margin = new Thickness(0, 8, 0, 0) };
+            button.Click += (_, _) => { action(); CloseCard(); };
+            _issues.Children.Add(button);
+        }
         if (offerSettings)
         {
             var link = new Button { Content = "Open settings", Background = Brushes.Transparent, Foreground = Look.Accent, Padding = new Thickness(0, 6) };

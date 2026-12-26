@@ -2,6 +2,17 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.1] - 2026-12-26
+
+### Changed
+- **No more terminal step.** On first start, Typemend downloads its grammar engine (LanguageTool and a private Java runtime) itself and shows the progress. If you skip it, checking text offers an **Install it now** button.
+- `Typemend --setup` installs the grammar engine without the window, for scripts and remote help.
+
+### Fixed
+- macOS: the built-in `/usr/bin/java` placeholder is no longer mistaken for a real Java.
+- Linux: settings and the grammar engine no longer land in the current folder when `~/.config` or `~/.local/share` doesn't exist yet.
+- The build falls back to an Intel Mac when GitHub has no Apple-silicon Mac free.
+
 ## [0.10.0] - 2026-12-26
 
 First open-source release.
@@ -22,4 +33,5 @@ First open-source release.
 - Markup from small AI models no longer leaks into suggestions.
 - Tab now works in a text box that already had focus when Typemend started (Linux).
 
+[0.10.1]: https://github.com/mdashikar/typemend/releases/tag/v0.10.1
 [0.10.0]: https://github.com/mdashikar/typemend/releases/tag/v0.10.0

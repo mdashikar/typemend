@@ -68,7 +68,8 @@ internal sealed class TrayApp : ApplicationContext
             else if (id == TabHotkeyId) OnTabPressed();
         };
         RegisterHotkey(showErrors: true);
-        StartServer();
+        if (NeedsSetup) _hotkeyWindow.BeginInvokeSafe(() => ShowSetup(startNow: true));
+        else StartServer();
 
         _ = _badge.Handle; // create the window on the UI thread now
         _badge.BadgeClicked += OnBadgeClicked;
@@ -105,6 +106,22 @@ internal sealed class TrayApp : ApplicationContext
             try { await ai.ContinueAsync("Hi, how are"); Log.Write($"ai warm-up: ms={sw.ElapsedMilliseconds}"); }
             catch (Exception e) { Log.Write("ai warm-up failed: " + e.Message); }
         });
+    }
+
+    /// <summary>The local grammar engine isn't installed yet, and we're meant to run it ourselves.</summary>
+    private bool NeedsSetup => _lt.BaseUri.IsLoopback && _settings.AutoStartLocalServer && !LanguageToolHost.IsInstalled;
+
+    private SetupForm? _setup;
+
+    /// <summary>Shows the window that downloads LanguageTool. On first launch it starts right away.</summary>
+    private void ShowSetup(bool startNow)
+    {
+        if (_setup is { IsDisposed: false }) { _setup.Activate(); return; }
+        _serverItem.Text = "LanguageTool: not installed";
+        _setup = new SetupForm();
+        _setup.Installed += () => _hotkeyWindow.BeginInvokeSafe(StartServer);
+        _setup.Show();
+        if (startNow) _setup.StartNow();
     }
 
     private void StartServer()
@@ -490,10 +507,13 @@ internal sealed class TrayApp : ApplicationContext
         {
             Log.Write("check error: " + e.Message);
             if (card.IsDisposed) return;
-            var hint = LanguageToolHost.IsInstalled || !_lt.BaseUri.IsLoopback
-                ? e.Message
-                : e.Message + "\n\nThe local LanguageTool server isn't installed yet. Run Install-LanguageTool.ps1 from the Typemend folder, then restart Typemend.";
-            card.ShowError(hint, offerSettings: true);
+            if (!LanguageToolHost.IsInstalled && _lt.BaseUri.IsLoopback)
+            {
+                card.ShowError("Typemend's grammar engine isn't installed yet. It's a one-time download.", offerSettings: false,
+                    actionLabel: "Install it now", action: () => ShowSetup(startNow: true));
+                return;
+            }
+            card.ShowError(e.Message, offerSettings: true);
         }
     }
 

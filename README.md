@@ -60,31 +60,33 @@ Download the latest release for your system from the [Releases page](../../relea
 <details open>
 <summary><b>Windows 10 / 11</b></summary>
 
-1. Unzip `Typemend-win-x64.zip` to a permanent folder.
-2. In that folder, run `powershell -ExecutionPolicy Bypass -File .\Install-LanguageTool.ps1`. It downloads LanguageTool and a private Java runtime into `%LOCALAPPDATA%\Typemend`, and needs no admin rights.
-3. Start `Typemend.exe`. Its icon appears in the system tray. If SmartScreen warns about the unsigned exe, click **More info**, then **Run anyway**.
+1. Unzip `Typemend-win-x64.zip` to a permanent folder, for example `Documents\Typemend`.
+2. Start `Typemend.exe`. If SmartScreen warns about the unsigned app, click **More info**, then **Run anyway**.
+3. The first time, Typemend downloads its grammar engine (about 300 MB, no admin rights needed) and shows the progress. That's it: its icon is in the system tray.
 
 </details>
 
-<details>
+<details open>
 <summary><b>macOS 11 or later</b></summary>
 
-1. Unzip `Typemend-<version>-mac-arm64.zip` (Apple silicon) or `-mac-x64.zip` (Intel) and move **Typemend.app** to Applications.
-2. Run `"/Applications/Typemend.app/Contents/Resources/install-languagetool.sh"` in Terminal.
-3. Open Typemend. The app isn't notarized yet, so the first time you need to right-click it and choose **Open**.
-4. Turn on Typemend in **System Settings > Privacy & Security > Accessibility** when it asks, then restart it. Without this it can't read or fix text in other apps.
+1. Unzip `Typemend-<version>-mac-arm64.zip` (Apple silicon: M1 and newer) or `-mac-x64.zip` (Intel) and drag **Typemend.app** to Applications.
+2. Open Typemend. The app isn't notarized by Apple yet, so macOS blocks it the first time: open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. (On macOS 14 and older you can also right-click the app and choose **Open**.)
+3. The first time, Typemend downloads its grammar engine (about 300 MB) and shows the progress.
+4. When asked, turn on Typemend in **System Settings > Privacy & Security > Accessibility**, then quit and reopen it. Without this it can't read or fix text in other apps.
 
 </details>
 
 <details>
 <summary><b>Linux (X11 or Wayland)</b></summary>
 
-1. Download the AppImage, or unpack `Typemend-<version>-linux-x64.tar.gz`.
-2. Run `./install-languagetool.sh`, which installs into `~/.local/share/Typemend`.
-3. Start `Typemend`. The first time, click **Turn it on** in Settings to switch on desktop accessibility, then restart the apps you write in. Live checking reads text through AT-SPI.
+1. Download the AppImage (make it executable), or unpack `Typemend-<version>-linux-x64.tar.gz`.
+2. Start `Typemend`. The first time, it downloads its grammar engine (about 300 MB) into `~/.local/share/Typemend` and shows the progress.
+3. Click **Turn it on** in Settings to switch on desktop accessibility, then restart the apps you write in. Live checking reads text through AT-SPI.
 4. **Wayland:** apps can't grab global keys there. Add a keyboard shortcut in your desktop settings that runs `Typemend --check`, and install `wtype` (or `ydotool`) so Typemend can copy and paste. On X11 everything works out of the box.
 
 </details>
+
+<sub>Prefer a terminal, or setting up many machines? `Typemend --setup` (macOS and Linux) or `Install-LanguageTool.ps1` (Windows) installs the grammar engine without the window.</sub>
 
 ## Use
 
@@ -117,7 +119,7 @@ To use a cloud model instead, pick Claude, OpenAI, Gemini, OpenRouter or Groq an
 | Problem | Fix |
 |---|---|
 | No badge or strip appears | Check that **Check while I type** is on in Settings and the app isn't in the blocked list. On macOS, allow Accessibility; on Linux, click **Turn it on** in Settings and restart the app you type in. |
-| "The local LanguageTool server isn't installed yet" | Run the install script from the Install section once, then restart Typemend. Keep **Start the local LanguageTool server automatically** on. |
+| "The grammar engine isn't installed yet" | Click **Install it now**. If the download keeps failing, check your internet connection or proxy, or run `Typemend --setup` in a terminal to see the error. |
 | The hotkey does nothing | Another app may own it. Pick a different hotkey in Settings. On Wayland, bind `Typemend --check` to a shortcut instead. |
 | Predictions are slow | Use a smaller local model, or a GPU. The first prediction after starting loads the model and takes longer. |
 | Windows SmartScreen or macOS Gatekeeper blocks it | The builds aren't signed yet. Windows: **More info > Run anyway**. Mac: right-click the app and choose **Open**. |

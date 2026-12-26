@@ -134,7 +134,7 @@ internal sealed class SettingsForm : Form
         try { _startWithWindows.Checked = AppSettings.StartWithWindows; } catch { }
         _ltState.Text = LanguageToolHost.IsInstalled
             ? $"Local server found in {AppSettings.DataHome}"
-            : "Local server not installed yet: run Install-LanguageTool.ps1 (see README).";
+            : "Local server not installed yet. Typemend offers to download it when you check text.";
     }
 
     private AiPreset SelectedPreset => AiProviders.All[Math.Max(0, _provider.SelectedIndex)];

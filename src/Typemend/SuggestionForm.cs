@@ -202,12 +202,18 @@ internal sealed class SuggestionForm : Form
     /// <summary>True while the user hasn't switched to an AI rewrite (so a late AI grammar result may update the list).</summary>
     public bool ShowingTypemendes => _rewritten is null;
 
-    public void ShowError(string message, bool offerSettings)
+    public void ShowError(string message, bool offerSettings, string? actionLabel = null, Action? action = null)
     {
         _title.Text = "Couldn't check the text";
         _issuesPanel.Controls.Clear();
         var label = new Label { Text = message, AutoSize = true, MaximumSize = new Size(_issuesPanel.Width - 20, 0), ForeColor = Color.FromArgb(160, 30, 30) };
         _issuesPanel.Controls.Add(label);
+        if (actionLabel is not null && action is not null)
+        {
+            var button = new Button { Text = actionLabel, AutoSize = true, BackColor = Accent, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Margin = new Padding(3, 8, 3, 3) };
+            button.Click += (_, _) => { action(); CloseCard(); };
+            _issuesPanel.Controls.Add(button);
+        }
         if (offerSettings)
         {
             var link = new LinkLabel { Text = "Open settings", AutoSize = true, LinkColor = Accent };

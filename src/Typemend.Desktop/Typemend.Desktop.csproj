@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Typemend</AssemblyName>
     <RootNamespace>Typemend.Desktop</RootNamespace>
-    <Version>0.10.0</Version>
+    <Version>0.10.1</Version>
     <Product>Typemend</Product>
     <Description>Local grammar checker and AI writing assistant for macOS and Linux.</Description>
     <ApplicationIcon>../Typemend/app.ico</ApplicationIcon>

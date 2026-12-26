@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Typemend</AssemblyName>
     <RootNamespace>Typemend</RootNamespace>
-    <Version>0.10.0</Version>
+    <Version>0.10.1</Version>
     <Product>Typemend</Product>
     <Description>Select text anywhere, press a hotkey, get grammar fixes from a local LanguageTool.</Description>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

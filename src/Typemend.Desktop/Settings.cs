@@ -35,12 +35,12 @@ public sealed class Settings
     /// <summary>~/.config/Typemend on Linux, ~/Library/Application Support/Typemend on macOS.</summary>
     public static string Folder => OperatingSystem.IsMacOS()
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Typemend")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Typemend");
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Typemend");
 
     /// <summary>Where LanguageTool and its Java runtime are installed.</summary>
     public static string DataHome => OperatingSystem.IsMacOS()
         ? Folder
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Typemend");
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Typemend");
 
     private static string FilePath => Path.Combine(Folder, "settings.json");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };

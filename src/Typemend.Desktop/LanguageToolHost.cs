@@ -25,11 +25,13 @@ public sealed class LanguageToolHost : IDisposable
         if (bundled is not null) return bundled;
         var home = Environment.GetEnvironmentVariable("JAVA_HOME");
         if (!string.IsNullOrEmpty(home) && File.Exists(Path.Combine(home, "bin", "java"))) return Path.Combine(home, "bin", "java");
+        // macOS always has /usr/bin/java, but it's only a stub that asks you to install Java, so skip it there.
+        bool Usable(string p) => File.Exists(p) && !(OperatingSystem.IsMacOS() && p == "/usr/bin/java");
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':'))
-            if (dir.Length > 0 && File.Exists(Path.Combine(dir, "java"))) return Path.Combine(dir, "java");
+            if (dir.Length > 0 && Usable(Path.Combine(dir, "java"))) return Path.Combine(dir, "java");
         // GUI apps on macOS don't get the shell's PATH.
         foreach (var p in new[] { "/opt/homebrew/opt/openjdk/bin/java", "/usr/local/opt/openjdk/bin/java", "/usr/bin/java" })
-            if (File.Exists(p)) return p;
+            if (Usable(p)) return p;
         return null;
     }
 

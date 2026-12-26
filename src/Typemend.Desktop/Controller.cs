@@ -59,7 +59,8 @@ internal sealed class Controller : IDisposable
     public void Start()
     {
         RegisterHotkey(showErrors: true);
-        StartServer();
+        if (NeedsSetup) ShowSetup(startNow: true);
+        else StartServer();
         _liveTimer.Start();
         if (_p.SetupProblem() is { } problem)
         {
@@ -164,10 +165,13 @@ internal sealed class Controller : IDisposable
         {
             Log.Write("check error: " + e.Message);
             if (card.IsClosed) return;
-            var hint = LanguageToolHost.IsInstalled || !_lt.BaseUri.IsLoopback
-                ? e.Message
-                : e.Message + "\n\nThe local LanguageTool server isn't installed yet. Run install-languagetool.sh from the Typemend folder, then restart Typemend.";
-            card.ShowError(hint, offerSettings: true);
+            if (!LanguageToolHost.IsInstalled && _lt.BaseUri.IsLoopback)
+            {
+                card.ShowError("Typemend's grammar engine isn't installed yet. It's a one-time download.", offerSettings: false,
+                    actionLabel: "Install it now", action: () => ShowSetup(startNow: true));
+                return;
+            }
+            card.ShowError(e.Message, offerSettings: true);
         }
     }
 
@@ -415,6 +419,22 @@ internal sealed class Controller : IDisposable
         };
         w.Show();
         w.Activate();
+    }
+
+    /// <summary>The local grammar engine isn't installed yet, and we're meant to run it ourselves.</summary>
+    private bool NeedsSetup => _lt.BaseUri.IsLoopback && _settings.AutoStartLocalServer && !LanguageToolHost.IsInstalled;
+
+    private Ui.SetupWindow? _setup;
+
+    /// <summary>Shows the window that downloads LanguageTool. On first launch it starts right away.</summary>
+    public void ShowSetup(bool startNow = false)
+    {
+        if (_setup is { IsVisible: true }) { _setup.Activate(); return; }
+        StatusChanged?.Invoke("LanguageTool: not installed");
+        _setup = new Ui.SetupWindow();
+        _setup.Installed += () => Dispatcher.UIThread.Post(StartServer);
+        _setup.Show();
+        if (startNow) _setup.StartNow();
     }
 
     private void StartServer()

@@ -52,6 +52,8 @@ jobs:
           curl -fL -o /usr/local/bin/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x /usr/local/bin/appimagetool
       - run: scripts/package-linux.sh x64
+      - name: First run works without a terminal (real downloads)
+        run: scripts/smoke-first-run.sh dist/Typemend-linux-x64/Typemend
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: "dist/*.tar.gz\ndist/*.AppImage" }
 
@@ -67,6 +69,8 @@ jobs:
         with: { dotnet-version: 8.0.x }
       - run: scripts/package-mac.sh arm64
       - run: scripts/package-mac.sh x64
+      - name: First run works without a terminal (real downloads)
+        run: scripts/smoke-first-run.sh "dist/mac-$(uname -m | sed 's/x86_64/x64/')/Typemend.app/Contents/MacOS/Typemend"
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: "dist/*.zip" }
 
@@ -84,6 +88,8 @@ jobs:
         with: { dotnet-version: 8.0.x }
       - run: scripts/package-mac.sh arm64
       - run: scripts/package-mac.sh x64
+      - name: First run works without a terminal (real downloads)
+        run: scripts/smoke-first-run.sh "dist/mac-$(uname -m | sed 's/x86_64/x64/')/Typemend.app/Contents/MacOS/Typemend"
       - uses: actions/upload-artifact@v4
         with: { name: mac-fallback, path: "dist/*.zip" }
 
