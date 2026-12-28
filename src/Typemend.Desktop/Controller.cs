@@ -64,9 +64,24 @@ internal sealed class Controller : IDisposable
         _liveTimer.Start();
         if (_p.SetupProblem() is { } problem)
         {
-            Log.Write("setup: " + problem);
+            Log.Write("setup: permission missing");
             ShowSettings();
+            WatchPermission();
         }
+    }
+
+    /// <summary>Tells the user as soon as the OS permission starts working, so they don't have to guess or restart.</summary>
+    private void WatchPermission()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) =>
+        {
+            if (_p.SetupProblem() is not null) return;
+            timer.Stop();
+            Log.Write("setup: permission granted");
+            Notify?.Invoke("Typemend is ready", "It can now read and fix text in your apps. Start typing in any text box.");
+        };
+        timer.Start();
     }
 
     // ---------- hotkey ----------

@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+- macOS: live checking now works in Slack, Discord, WhatsApp, Teams and other Electron apps, and in Chrome, Edge, Brave and Opera. Typemend asks these apps to expose their text boxes, recognises their message boxes, and reads text that isn't offered the usual way.
+- macOS: after an update, the Accessibility permission could look switched on but no longer work. Settings now explains this, and **Fix the Accessibility permission** clears the old entry and asks again. Typemend says when it starts working.
+- macOS: the log notes, once per app, why a text box couldn't be read (element roles only, never your text).
+
 ### Changed
 - Builds: the Mac versions are built on an Intel Mac runner, so runs no longer show as failed when GitHub has no Apple-silicon Mac free.
 
