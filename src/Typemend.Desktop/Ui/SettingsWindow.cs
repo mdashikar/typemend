@@ -45,7 +45,7 @@ internal sealed class SettingsWindow : Window
             note.Children.Add(new TextBlock { Text = setupProblem, TextWrapping = TextWrapping.Wrap, Foreground = Look.Error });
             if (fixSetup is not null)
             {
-                var b = new Button { Content = OperatingSystem.IsMacOS() ? "Open Accessibility settings" : "Turn it on" };
+                var b = new Button { Content = OperatingSystem.IsMacOS() ? "Fix the Accessibility permission" : "Turn it on" };
                 b.Click += (_, _) => fixSetup();
                 note.Children.Add(b);
             }

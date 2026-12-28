@@ -32,10 +32,16 @@ internal sealed unsafe class MacPlatform : IPlatform
 
     public string? SetupProblem() => AXIsProcessTrusted()
         ? null
-        : "Typemend needs the Accessibility permission to read and fix text in other apps. Open System Settings > Privacy & Security > Accessibility and turn on Typemend, then restart it.";
+        : "Typemend needs the Accessibility permission to read and fix text in other apps. Open System Settings > Privacy & Security > Accessibility and turn on Typemend.\n\n" +
+          "Already on? After an update macOS can keep showing the old permission although it no longer works. " +
+          "Click the button below: it clears the old entry and asks again. Then switch Typemend on in the list that opens.";
 
     public void RequestPermission()
     {
+        // Only called while the permission doesn't work. An old entry from an earlier version (each build has a
+        // new ad-hoc signature) can look switched on but no longer match, so clear Typemend's entry first. It
+        // only touches Typemend's own row.
+        try { Process.Start("tccutil", new[] { "reset", "Accessibility", "io.github.typemend" })?.WaitForExit(3000); } catch { }
         // Shows the system prompt (and adds Typemend to the list) the first time.
         var key = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(AppServices), "kAXTrustedCheckOptionPrompt"));
         var yes = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(CoreFoundation), "kCFBooleanTrue"));
@@ -196,22 +202,32 @@ internal sealed unsafe class MacPlatform : IPlatform
             if (AXUIElementGetPid(app, out int pid) != 0) return null;
             EnsureElectronAccessibility(app, pid);
             var el = CopyAttr(app, "AXFocusedUIElement");
-            if (el == IntPtr.Zero) return null;
+            if (el == IntPtr.Zero) el = CopyAttr(_systemWide, "AXFocusedUIElement");
+            if (el == IntPtr.Zero) { Explain(pid, "no focused element"); return null; }
             try
             {
                 var role = CopyString(el, "AXRole");
                 var subrole = CopyString(el, "AXSubrole");
                 if (subrole == "AXSecureTextField") return null;
-                bool editable = TextRoles.Contains(role ?? "");
+                bool editable = TextRoles.Contains(role ?? "") || IsSettable(el, "AXValue");
                 if (!editable)
                 {
-                    // Web content: contenteditable areas are AXGroup / AXWebArea with a settable value.
-                    using var v = new CFString("AXValue");
-                    editable = AXUIElementIsAttributeSettable(el, v.Handle, out byte settable) == 0 && settable != 0;
+                    // Chromium's contenteditable boxes (Slack, Discord, WhatsApp, Gmail) can report an inner node,
+                    // or an AXGroup without a settable value. Chromium links anything inside such a box to the box
+                    // itself with AXEditableAncestor; plain page text has none, so it never gets a badge.
+                    var box = CopyAttr(el, "AXEditableAncestor");
+                    if (box != IntPtr.Zero)
+                    {
+                        CFRelease(el);
+                        el = box;
+                        role = CopyString(el, "AXRole");
+                        editable = true;
+                    }
                 }
-                if (!editable) return null;
-                var text = CopyString(el, "AXValue");
-                if (text is null || text.Length > 20_000) return null;
+                if (!editable) { Explain(pid, $"focused element isn't editable (role={role}, subrole={subrole})"); return null; }
+                var text = CopyString(el, "AXValue") ?? StringForWholeRange(el);
+                if (text is null) { Explain(pid, $"no text from the focused box (role={role})"); return null; }
+                if (text.Length > 20_000) return null;
                 var bounds = Bounds(el);
                 return new FocusInfo(text, bounds, AppName(pid), $"{pid}:{CFHash(el)}", pid);
             }
@@ -220,14 +236,76 @@ internal sealed unsafe class MacPlatform : IPlatform
         finally { CFRelease(app); }
     }
 
-    /// <summary>Electron and Chromium apps only build their accessibility tree when asked (as Grammarly does).</summary>
+    /// <summary>
+    /// Electron apps (Slack, Discord, WhatsApp, Teams, VS Code) and Chromium browsers only build their accessibility
+    /// tree when an assistive app asks. Electron listens for AXManualAccessibility; Chrome, Edge, Brave, Opera and
+    /// Vivaldi for AXEnhancedUserInterface. Until then the focused element is just an empty web area, which is why
+    /// nothing showed up in chat apps. The tree takes a moment to build, so the next poll sees the text box.
+    /// </summary>
     private void EnsureElectronAccessibility(IntPtr app, int pid)
     {
-        if (!_electronEnabled.Add(pid)) return;
+        if (_electronEnabled.Contains(pid)) return;
         var yes = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(CoreFoundation), "kCFBooleanTrue"));
-        using var name = new CFString("AXManualAccessibility");
-        AXUIElementSetAttributeValue(app, name.Handle, yes);
+        int err;
+        using (var manual = new CFString("AXManualAccessibility")) err = AXUIElementSetAttributeValue(app, manual.Handle, yes);
+        bool chromium = IsChromiumBrowser(pid);
+        if (chromium)
+            using (var enhanced = new CFString("AXEnhancedUserInterface")) AXUIElementSetAttributeValue(app, enhanced.Handle, yes);
+        // Native apps answer "attribute unsupported"; that's final too, so only a transient error retries.
+        int tries = _enableTries[pid] = _enableTries.GetValueOrDefault(pid) + 1;
+        if (err == 0 || err == kAXErrorAttributeUnsupported || chromium || tries > 3)
+        {
+            _electronEnabled.Add(pid);
+            if (err == 0 || chromium) Log.Write($"mac: turned on accessibility for {AppName(pid)} (chromium={chromium})");
+        }
     }
+
+    private readonly Dictionary<int, int> _enableTries = new();
+    private const int kAXErrorAttributeUnsupported = -25205;
+
+    private static readonly string[] ChromiumBrowsers = { "Google Chrome", "Microsoft Edge", "Brave Browser", "Opera", "Vivaldi", "Arc", "Chromium" };
+
+    private bool IsChromiumBrowser(int pid)
+    {
+        var name = AppName(pid);
+        return ChromiumBrowsers.Any(b => name.StartsWith(b, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsSettable(IntPtr el, string attr)
+    {
+        using var name = new CFString(attr);
+        return AXUIElementIsAttributeSettable(el, name.Handle, out byte settable) == 0 && settable != 0;
+    }
+
+    /// <summary>Text for boxes that don't expose AXValue: AXStringForRange over AXNumberOfCharacters.</summary>
+    private static string? StringForWholeRange(IntPtr el)
+    {
+        var count = CopyAttr(el, "AXNumberOfCharacters");
+        if (count == IntPtr.Zero) return null;
+        long n = 0;
+        try { if (!CFNumberGetValue(count, 4 /* kCFNumberSInt64Type */, &n) || n <= 0 || n > 20_000) return n == 0 ? "" : null; }
+        finally { CFRelease(count); }
+        var range = new CFRangeValue { Location = 0, Length = (nint)n };
+        var rangeValue = AXValueCreate(4 /* kAXValueCFRangeType */, &range);
+        if (rangeValue == IntPtr.Zero) return null;
+        try
+        {
+            using var name = new CFString("AXStringForRange");
+            if (AXUIElementCopyParameterizedAttributeValue(el, name.Handle, rangeValue, out var str) != 0 || str == IntPtr.Zero) return null;
+            try { return CFGetTypeID(str) == CFStringGetTypeID() ? CFString.Read(str) : null; }
+            finally { CFRelease(str); }
+        }
+        finally { CFRelease(rangeValue); }
+    }
+
+    /// <summary>Logs once per app why live checking can't see its text box (roles only, never the text).</summary>
+    private void Explain(int pid, string why)
+    {
+        var key = $"{pid}:{why}";
+        if (_explained.Add(key)) Log.Write($"mac: {AppName(pid)}: {why}");
+    }
+
+    private readonly HashSet<string> _explained = new();
 
     private static PixelRect Bounds(IntPtr el)
     {
@@ -275,6 +353,11 @@ internal sealed unsafe class MacPlatform : IPlatform
 
     [StructLayout(LayoutKind.Sequential)] private struct CGPoint { public double X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct CGSize { public double Width, Height; }
+    [StructLayout(LayoutKind.Sequential)] private struct CFRangeValue { public nint Location, Length; }
+
+    [DllImport(AppServices)] private static extern int AXUIElementCopyParameterizedAttributeValue(IntPtr el, IntPtr attr, IntPtr param, out IntPtr value);
+    [DllImport(AppServices)] private static extern IntPtr AXValueCreate(int type, void* value);
+    [DllImport(CoreFoundation)] private static extern bool CFNumberGetValue(IntPtr number, int type, void* value);
 
     [DllImport(AppServices)] private static extern bool AXIsProcessTrusted();
     [DllImport(AppServices)] private static extern bool AXIsProcessTrustedWithOptions(IntPtr options);
